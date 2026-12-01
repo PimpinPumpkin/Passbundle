@@ -17,7 +17,7 @@ The browser extension and the web vault stay upstream's for now. They can move o
 - **Everything the screens show:** search, one-time codes, the password generator, what an item shows and in what order, and the words for errors.
 - **Copying:** the core puts a secret on the clipboard itself and clears it later (below).
 
-It never draws anything, and it never talks to any server but the person's own.
+It never draws anything, and it never talks to any server but the person's own, apart from the two other places in "One way out to the network".
 
 ## Clean room
 
@@ -453,13 +453,61 @@ The core's errors are the words the screens show (`core/src/error.rs`): plain wo
 
 - HTTPS only, to the server the person set, with the OS's own certificate checks (rustls with `rustls-platform-verifier`), so an office's own root certificate works as it does in their browser.
 - The one exception is plain HTTP to this computer (`localhost`, `127.0.0.1`, `::1`), which browsers treat as secure too: a server running on the same machine, and the core's tests.
-- No other hosts (except, on Android, a site's own Digital Asset Links file when an app asks for its sign-ins: `docs/phones.md`), no analytics.
+- No other hosts (except, on Android, a site's own Digital Asset Links file when an app asks for its sign-ins: `docs/phones.md`; and, on Windows and Linux, GitHub for updates: DESIGN.md, "Desktop updates"), no analytics.
 - A server reached over HTTPS is never left for plain HTTP: no redirect or link it gives goes there.
 - **Website icons** come from the person's server, as in the other apps: `GET /icons/<host>/icon.png`, with no session, at most 512 KB and 10 seconds, four at a time, only while the vault is open, and not at all when Settings turns them off. A redirect is no icon (it isn't followed), and so are the server's 19 by 19 fallback globe and an image whose header says it's larger than 256 pixels a side or isn't a PNG, GIF, JPEG, WebP, ICO, or BMP (`core/src/icons.rs`), so a small file that unpacks to a huge picture never reaches the screens. The app checks the header again and draws icons no larger than 128 pixels a side. The server sees which sites the vault has logins for, as it does for the web vault and the extension; icons are on by default, as there.
 - **Sign-in requests** (above): `GET /api/auth-requests/pending` every 10 seconds while the vault is open and the app is on screen, at most 10 seconds each; `GET` and `PUT /api/auth-requests/<id>` to answer one.
 - **Push to phones** (above): on Android with a UnifiedPush distributor, `GET`, `PUT`, and `DELETE /api/keykeeper/push/unified-push` after signing in or unlocking and at sign-out, and the two sign-in request listings when a message comes, each at most 10 seconds, with the vault locked or not. The push service's own address is the distributor's to reach, never the core's.
 - **Items' own calls** beyond saving: `PUT /api/ciphers/<id>/partial` (the favorite star, nothing encrypted again), `PUT /api/ciphers/<id>/collections_v2` (moving between shared folders, above), and `GET /api/keykeeper/ciphers/<id>/history` and `DELETE /api/keykeeper/ciphers/<id>/history[/<version>]` (version history, below).
 - **Which format it reads:** every call to the server says which upstream client version's vault format the core reads (`Bitwarden-Client-Version`, upstream's wire name: 2026.8.0, the web vault and extension base when the core was written; they're on web-v2026.10.1 since November 2026, and 2026.8.0's format is still what the core reads). A server holds back what an older client can't read, so a client that doesn't say gets no SSH keys. A real-server test saves an SSH key as upstream's apps do and checks it comes through the core's sync.
+
+## One way out to the network
+
+Every HTTP client in the core is made in `core/src/net.rs`, the only code there that uses the HTTP library (ureq). Making one takes a purpose, and there's no purpose for anything else. Other code gets a `net::Client`, which can only make requests. The library's own client stays inside, since other clients can be made from it. So it can be shown later that nothing is sent for a vault that has no account.
+
+| Purpose | To whom | What its client has |
+|---|---|---|
+| `AccountServer` (`server.rs`) | the account's server: the one it's on, or the one someone is checking, signing in to, or making an account on; and where the server says an attachment's file is | HTTPS only, unless the server is this computer's over plain HTTP. 30 seconds for a request, unless a call sets its own. At most 10 redirects, none for an icon or a change-password page. `PassBundle/<version>`, and `Bitwarden-Client-Version` on every call |
+| `AssetLinks` (`asset_links.rs`) | a website | Only its `https://` address, 10 seconds, no redirects, at most 64 KB. `assetlinks-fetcher`, so the site doesn't learn which password manager its visitor uses |
+| `Updates` (`updates/fetch.rs`) | GitHub, on Windows and Linux: to check for an update, and to download it | HTTPS only (except a test's stand-in), 15 seconds to connect, and each file's own time and size limits. The library follows no redirects: the updater follows up to 5, checking each one's host. No connection is kept. `PassBundle` |
+
+- **They differ on purpose,** so they share no defaults. All three use the OS's certificate checks, and ureq reads proxy settings from the environment (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, in that order, and `NO_PROXY`) as each is made, not the OS's proxy settings. It's built without SOCKS: with a `socks5://` proxy, requests go straight to their address.
+- **Not HTTP clients:** single sign-on's listener on `127.0.0.1` (`sso.rs`), which takes a connection and never makes one. The desktop agent's update task has an HTTP client of its own, with the OS's TLS, and doesn't link the core. It could use the same module later if the module became a small crate they share, as `ipc/` is, with the TLS library left to each. The Mac's and Android's updaters (`Updater.swift`, `Updater.kt`) have their own too.
+
+### The list of what may use the network
+
+`tools/check-network.toml` in passbundle-apps lists each file that uses something that can reach the network, what it may use, and why. CI's "What can use the network" job runs `tools/check-network.py`, which fails if it finds anything else, or anything listed that isn't used anymore. It reads the Rust, Swift, Objective-C, C, C++, Kotlin, Java, and Dart code, tests included, and the direct dependencies in each `Cargo.toml`, `pubspec.yaml`, and Gradle file.
+
+- **An entry covers only what it names.** `core/src/matching.rs` may use `std::net::IpAddr`, which only reads an address, and not `std::net::TcpStream`. What only a Rust file's `#[cfg(test)]` code may use has " (tests)" after it, so a test's stand-in server doesn't let the rest of the file connect to anything.
+- **Comments and strings don't count,** apart from imports and code inside a string (`"${HttpClient()}"`).
+- **The agent's Unix sockets and named pipes** aren't the network, and are told apart by what's used, not by skipping files: `UnixStream` and `UnixListener`, libc's `socket` when it's given `AF_UNIX`, `getsockopt` when it asks who's at the other end of a Unix socket, and a pipe made with `PIPE_REJECT_REMOTE_CLIENTS`. Any other libc socket call counts, and so does a pipe made without that flag, since Windows lets other computers connect to it.
+- **To add a request to the core:** add its purpose to `Purpose` in `net.rs` and a function there that makes its client with its own settings, and make the request from a module of its own. Add it to the design's list of what's sent. For the tests, add the purpose to `Purpose::ALL` and to the recorder's `Probe`, which doesn't compile without it. A new path in `server.rs` fails the account's walk until it's added there.
+- **To add anything else:** run `python3 tools/check-network.py --found` for its name, and add it to the file's entry with the reason.
+- **What it can't see** (its header has the whole list): what a library or the OS does itself, such as looking up whether a certificate was revoked; a library that isn't on its own lists, and what a listed one depends on; another program that's started, or an address handed to the browser; a call whose name is put together as the program runs, or under another name from another file; and a file path to another computer. Swift's `Data(contentsOf:)` takes a file or a web address, so each use is listed with what it opens. Shell, PowerShell, Python, JavaScript, and HTML aren't read: here they're only tests and builds. It's there so nobody adds a request by accident or without saying why, and doesn't stop someone who sets out to hide one.
+
+### The network recorder
+
+`core/src/net/recorder.rs` is only in builds with the core's `test-hooks` feature. While a test holds a `Recorder`, it writes down each name looked up and each connection made by the core's clients, with its purpose, host, port, and the proxy it would go through, if any:
+
+```rust
+let network = Recorder::start(Mode::Refuse); // or Mode::Record, which lets them through
+// ... use the core ...
+assert_eq!(network.contacts(), []);
+```
+
+- **It's under anything a feature can set.** In these builds every client has the recorder's resolver and connector from the start (ureq's `Agent::with_parts`), and each is ureq's own, as a release's is, after a check. A request's own settings can't replace either. An IP address needs no lookup, so only its connection is written down.
+- **Refused looks like no network:** a name isn't found, or nothing answers, so the core says what it says offline. With a proxy, the request is refused before the proxy is looked up or connected to.
+- **Nothing from before it gets past.** ureq uses a kept connection without asking its connector, and through a proxy without asking its resolver either, so each connection is checked as well. While a recorder is on, no kept connection is used again: each request makes its own, which is written down. That includes clients made before it started. One in the middle of a request then is written down as `Kept`, and refused when refusing, as the send or read it's in ends. Lookups and connections that had begun finish before `start` returns.
+- **It covers the whole program,** every thread and client, so it works across the bridge, and there's one at a time: starting another waits. Tests that use one go in a test file of their own where every test holds one while it uses the network.
+- **What it can't see:** anything that isn't one of these clients. That's single sign-on's listener, programs the core starts, what the OS does itself (revocation lookups, which only come after a connection it let through, and its security key and sign-in windows), and the apps' Dart, Swift, and Kotlin. Closing a connection from before it started isn't written down.
+- **No release has it.** `tools/check-recorder.sh` looks for the words a refused connection fails with, and for the module's name where a build still has its symbols. CI checks that a build without the feature doesn't have it, and neither do the phones' release cores. The release workflows check each core (and, on Windows and Linux, the updater program). It also checks that builds with the feature do have it, stripped release builds included, so that check would find it.
+- **ureq's version is exact** (`=3.4.2` in `core/Cargo.toml`). Its resolver, connector, and connection traits (`ureq::unversioned`) may change in any minor release, and a newer ureq could look something up or connect another way. Take a newer one only with these tests passing, after reading what changed in `agent.rs`, `pool.rs`, `run.rs`, and `unversioned/`.
+
+**Tests:**
+- `core/tests/network.rs`, for each purpose: a lookup and a connection to an IP address, refused and written down, and let through and written down; the core's own calls, which fail as they do offline; a kept client and connection, and a request already on its way; and one recorder waiting for another.
+- `core/tests/network_proxy.rs`, for each purpose: a proxy in the environment by name and by address, `NO_PROXY`, a connection kept through a proxy, and a SOCKS proxy.
+- `core/tests/network_account.rs`: an account signs in, syncs, saves, and makes every kind of request to a stand-in server, and each is written down once, as `AccountServer`. It reads the paths from `server.rs`, so a new one fails it until it's added. The updater's and asset links' requests have their own purposes. Refused, the stand-in hears nothing. Without it, an empty record from a local vault would prove nothing.
+- `tools/check-network-test.py`: each thing the list's check looks for, planted on its own in each language; what isn't the network; an unused entry, and one without a reason; the agent's socket code as it is, then changed to reach the network; and the repository as it is.
 
 ## Tests
 
