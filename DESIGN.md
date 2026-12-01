@@ -2320,6 +2320,398 @@ A PIN the person chooses, to unlock our apps on one device in place of typing th
 
 **Files:** `core/src/pin.rs` (the key, the wrap, the record, the count), `core/src/app/pin.rs` (`set_pin`, `unlock_with_pin`, `remove_pin`, `after_sync`), `core/src/app.rs` (the removals at unlock, sync, and sign-out, and `opened_with_pin`), `core/src/secrets.rs` (sealing to the device, and Windows' DPAPI), `core/src/android.rs` and `app/android/.../Keystore.kt` (Android's seal), `core/src/ffi.rs` (`pb_pin_*`, `pb_set_device_seal`), `app/lib/pin.dart`, `app/lib/settings.dart`, and the lock screen in `app/lib/sign_in.dart`, `app/macos/Runner/DeviceSeal.swift` (with `TouchIDSeal` in `TouchID.swift`), `app/ios/Runner/DeviceSeal.swift`.
 
+## On this device only (local vaults)
+
+A vault that never needs an account or a server. Someone installs the app, chooses to use it without an account, makes a master password, and has a working password manager that contacts nobody. Later, if they want, they move what's in it into a PassBundle account. The owner asked for it on December 1, 2026 ("a fully offline mode ... kinda like keypass and optionally import later").
+
+**Status (December 1, 2026): designed, not built.** It's key handling, so this note and the vectors come before any code: `docs/vectors/local-vault-v1.json`, which no code reads yet. What it says about today's apps is from passbundle-apps at 24c3ff9. "Choices" has what the owner picks between. Building follows the picks there until then. An outside review of "The keys" and "The file" comes before the first release.
+
+**Words:** the design and the code say "local vault". The apps call it by the name the person gives it, "On this device" until they do, with "On this device only" where an account has its email.
+
+### Choices
+
+| # | Choice | Options | Pick, and why |
+|---|---|---|---|
+| 1 | Where the vault lives | **A:** in the app's own storage, with backup files the person saves. **B:** one file the person chooses, on a USB drive or in a folder they sync. **C:** A now, B's file later. | **C.** A is where autofill and the iPhone's AutoFill can always reach it, and it's the smaller thing to get right. B's file is the same format as A's backup, so nothing changes for anyone when it comes ("One file the person chooses"). |
+| 2 | Changing the master password | **A:** lock the same key with the new password, as accounts do. **B:** make a new key and encrypt everything again. | **B.** It takes about as long as a save, and someone who has an old copy and the old password can't open a later copy. |
+| 3 | How slow each guess is | **A:** the least the format allows (64 MiB, 3 passes). **B:** 64 MiB, 6 passes. **C:** more memory. | **B,** if a slow phone opens it within 3 seconds, which piece 2 measures before anything ships; otherwise the most passes that do, never under A. C could keep the iPhone's AutoFill from opening it. |
+| 4 | How strong the master password must be | **A:** 12 characters, as for an account. **B:** 12 characters and "strong" by the app's own check, with six random words offered first. | **B.** Anyone with a copy of the file can guess for as long as they like, and no server slows them down. |
+| 5 | A forgotten master password | **A:** say nobody can recover it. **B:** A, and a printable sheet the person fills in by hand. **C:** a printed recovery code that opens the vault too. | **B.** The sheet holds nothing secret until the person writes on it. C is a second key to the vault and changes the format, so it's for later, if at all. |
+| 6 | Checking for app updates | **A:** on, as today. **B:** off until turned on in Settings. **C:** asked while making the vault, with nothing sent before the answer. | **C.** Updates are how security fixes arrive, and a check tells GitHub someone here uses PassBundle, so the person decides knowing both. |
+| 7 | On Android, asking a website whether an app may use its logins and passkeys | **A:** as for accounts. **B:** a choice, off at first. **C:** never. | **B.** The check is a request to that website. Off, websites in browsers, and logins saved for an app itself, still fill. |
+| 8 | Website icons | **A:** a choice, off at first. **B:** none. | **B.** An icon request tells a server which sites are in the vault. Each item shows its letter. |
+| 9 | Two-step codes and attachments, with no plan | **A:** both work. **B:** kept for Premium. | **A.** No server checks a plan here, and checking one would mean contacting a server. Both work today on a server that doesn't enforce plans. |
+| 10 | On a computer or phone an organization manages | **A:** allowed unless the organization turns it off. **B:** off unless the organization allows it. | **B.** A company doesn't expect a place for passwords it can't manage, and shouldn't need a policy to avoid one. |
+| 11 | The iPhone's and the Mac's own backups (iCloud, a computer, Time Machine) | **A:** the vault is in them, still encrypted. **B:** it isn't. **C:** a choice. | **B on the iPhone,** as Android already has it: "On this device only" should mean that, so PassBundle's backup is the copy. **A on the Mac,** where Time Machine is the person's own drive and they can leave the folder out. |
+| 12 | What happens to the local vault after a move | **A:** deleted once everything arrived. **B:** kept, read-only and out of autofill, until the person deletes it. | **B.** Nothing is lost if something went wrong, and there's never a question of which copy is in use. |
+| 13 | Copying an account's items into a local vault | **A:** Personal only. **B:** also an organization's items whose folder allows export. | **A first, then B** with the apps' first export of an organization's items, by the same rule, so there's one rule. |
+| 14 | A key file or security key as well as the password, as KeePass has | **A:** in version 1. **B:** later. | **B.** Version 1 doesn't need to leave room: a vault with one says it's version 2, and version 1 refuses it. |
+| 15 | KeePass's own files (.kdbx) | **A:** none. **B:** import. **C:** import and export. | **B, later.** It's what someone coming from KeePass has, and the web vault, which can import one, needs an account. Writing one would lose templates and fill rules, and the existing exports cover leaving. |
+
+### Where it lives
+
+- **`local/<id>/` in the app's folder**, beside `accounts/`, never inside it. `<id>` is 32 random hex digits made on this device, as an account's is. At each start the app deletes any folder in `accounts/` with no kept sync, and signing out deletes one too (`Accounts::open`, `remove_at`). That's safe for a copy the server has, and would delete the only copy of a vault. Every version of the app so far looks only in `accounts/`, so going back to an older one leaves `local/` alone.
+- **In it:** `vault` (the file below), `previous-1` to `previous-3` (the saves before it), `files/<attachment id>`, `lock`, `pin.json`, and the vault's choices, each as an account keeps its own: lock settings, the generator's, which reminders were shown, and whether a browser import was offered. The folder is the person's alone (0700, files 0600), as today.
+- **`local.json`** in the app's folder holds the vaults' names, colors, and order, when each was last backed up, and whether one is the vault shown. They aren't in `accounts.json`, which an older version rewrites without what it doesn't know. The folders are what count, as for accounts: one that isn't listed is found and shown, never deleted.
+- **A vault that can't be read is never treated as deleted.** A folder in `local/` is deleted only by "Delete this vault" ("The master password") or a canceled "Make a vault" that never saved one. A vault that doesn't open stays, says why, and offers its previous copies and restoring a backup.
+- **Uninstalling a phone app deletes it,** and so does losing the phone. Android already keeps all of the app out of its backups and transfers to a new phone (`data_extraction_rules.xml`). On the iPhone, `local/` gets `isExcludedFromBackup` (choice 11). The app says this as the vault is made, and asks for a backup ("Backups").
+
+### Saving without losing it
+
+Today's `Store::write` writes a new file and renames it over the old one, but doesn't make sure it's on the disk first. For a kept sync, losing the last write costs a sync. Here it would cost the vault. Each save does this instead:
+
+1. **Take the vault's lock** (`lock`, the OS's own file lock, let go as soon as the save ends). Two copies of the app can be open at once (Linux allows it, and so do Windows and `open -n` on a Mac), and the iPhone's AutoFill extension is a process of its own. iOS ends an app that's suspended while it holds a lock in a shared folder (`0xdead10cc`), so on the iPhone a save takes the lock only inside a background task, and a save that can't start one isn't started.
+2. **Compare:** read the header on the disk (the app also does this as it comes to the front, and opens a newer save). If its MAC isn't the one this process last opened or saved, something else saved. Open that file with this vault's keys, make this one change on it, and save that. If it changed the same item, refuse, as the server refuses an edit to a stale copy, and keep what was typed. If its key is another one (a new master password), lock and ask for it.
+3. **Write the whole new file** beside the old one as a new file (0600, never through a link), and flush it to the disk: `F_FULLFSYNC` on the Mac and iPhone, `fsync` on Linux and Android, `FlushFileBuffers` on Windows.
+4. **Read it back and open it** with the keys in memory, and compare the body with what was meant to be saved. If it differs, the save fails and the old file is still there.
+5. **Keep the old file** as `previous-1` by a second name for it (a hard link) or a flushed copy, moving the others along, so `vault` is never missing. Then rename the new file over it, and flush the folder where the OS can. If Windows refuses because something has the file open (antivirus or a backup), it tries again for up to 2 seconds, then says it wasn't saved.
+
+- **Saved means all five steps finished.** Otherwise the app says it wasn't saved, keeps the editor open with what was typed, and shows the vault as it is on the disk. Nothing is queued to save later.
+- **A crash at any point** leaves the old file or the new one, whole. A leftover partial file is deleted at the next save, never opened.
+- **Damage** that isn't a crash (a failing disk) is found before the password is asked for ("Opening one, in order"). The app offers the newest previous copy that's whole, by its date, and never opens an older one without asking: an old copy put back on purpose looks the same.
+- **The three previous copies are for recovery, not history.** An item deleted for good is in them until three more saves, which its confirmation says. After a new master password they're deleted, since they open with the old one, but only once the new file passes step 4.
+
+### The keys
+
+The account's keys, with a random salt where an account has its email. There's no new cipher, KDF, or kind of encrypted string. The only new keys come from the user key by the HKDF step the Mac already uses to seal its refresh token (`docs/core.md`, "The Mac without an Apple developer account").
+
+| Key | How it's made |
+|---|---|
+| Salt (16 bytes) | Random. New each time a master password is set. |
+| Master key (32 bytes) | Argon2id (version 0x13) of the master password, with the salt's SHA-256 as Argon2's salt. An account uses the SHA-256 of its email there, so it's `MasterKey::derive_salted`, unchanged. The password is its UTF-8 bytes as typed, as an account's is: nothing trimmed or normalized. |
+| Stretched master key (64 bytes) | HKDF-Expand-SHA256 of the master key, info `enc` then `mac`, 32 bytes each, as for an account. |
+| User key (64 bytes) | Random. New each time a master password is set. Kept only as a type 2 string under the stretched master key. |
+| Header key (32 bytes) | HKDF-Expand-SHA256 with the user key as the PRK, info `keykeeper local vault header v1`. |
+| Body key (64 bytes) | The same, info `keykeeper local vault body v1`: 32 bytes for AES-256-CBC, 32 for HMAC-SHA256. |
+
+- **Items are as an account's:** every value is a type 2 string under the user key, with no item keys, as the core writes new items today. So opening, making, and editing items use today's code (`Vault::open`, `Vault::encrypt_item`), and a passkey's key stays encrypted in memory until it signs. Opening changes in one way: with no organizations, no RSA private key is needed. A local vault has no organizations, and never an item with an `organizationId`. With no server to answer a save, the core gives an item its id and dates, checks that an edit isn't to a stale copy, and puts what was edited into the stored item.
+- **The header and body keys come from the user key,** not the master key, so unlocking with a PIN or biometrics makes the same checks as the master password. KeePass makes them from the master key.
+- **KDF settings:** version 1 uses Argon2id only, never PBKDF2. It opens 64 to 256 MiB, 3 to 10 passes, and 4 to 16 lanes, and writes 64 MiB, 6 passes, and 4 lanes (choice 3). The least it opens is RFC 9106's setting for devices with less memory (64 MiB, 3 passes, 4 lanes), and the PIN's. It's more than an account's least (16 MiB, 2 passes), since an account's server slows guessing down and a file can't. The most is lower than an account's (1,024 MiB), since a file can be anyone's and a phone has to find the memory. If it can't, the app says so instead of crashing.
+- **The settings can't be lowered unnoticed.** They're checked against those bounds before the password is used, and the header's MAC covers them. Lowered within the bounds, they make another key, so the right password fails; with a PIN or biometrics the MAC fails. Nothing made with changed settings is sent or written, so lowering them doesn't make a guess cheaper. A new master password uses the app's own settings, or the vault's if they're stronger and its MAC is right, so it never uses weaker ones than the app's.
+- **What opening takes.** On an M1 Pro, the core's own Argon2id (one thread, best of five, December 1, 2026) takes 108 ms at 3 passes and 210 ms at 6. **No phone has been timed.** If a slow phone is 8 to 15 times slower than that Mac, which is an estimate and not a measurement, 3 passes take about 0.9 to 1.6 seconds there, and 6 about 1.7 to 3.2. Piece 2 measures it.
+- **Memory on the iPhone:** Bitwarden's help says Argon2id over 64 MiB brings a warning about iOS's memory limit each time AutoFill starts. That's why the memory stays at 64 MiB and only the passes go up. The extension also has to hold the vault, so how big a vault it can open is measured with it (piece 11).
+- **Biometrics and a PIN** work as for accounts ("Unlock with a PIN"; `docs/core.md`, "Unlock with Windows Hello or Touch ID"):
+  - **Biometric keys are kept under this device's own id for the vault** (`local/<id>`), never the vault id in the file. The Windows agent keeps an account's key by the account's id on its server, and a file can carry any id: one carrying someone's account id could otherwise replace or remove that account's Windows Hello key.
+  - **The PIN's construction is the same,** with `local` where an account has its server's address (always `http://` or `https://`, so never `local`), the vault's id where it has its server's account id, and this device's id for the vault as before. `madeFor` is the SHA-256 of the header's `key`. The vectors have one.
+  - **If a PIN or biometric key doesn't pass the header's MAC,** the app asks for the master password, which tells an old key from a changed file. The PIN or biometrics is removed only once the master password has opened the vault and its user key is another one, so a changed file alone can't turn it off.
+  - A new master password removes both, and the app offers them again. Where an account has no PIN (Linux), neither does a local vault.
+
+### The file
+
+The same bytes wherever it is: the app's own `vault`, a backup, and the later file the person chooses. Numbers are big-endian. The backup's name ends in `.pbvault`, which the app doesn't rely on.
+
+| Bytes | What |
+|---|---|
+| 8 | `KKVAULT` and a zero byte |
+| 4 | The version, 1 |
+| 4 | The header's length, 1 to 4,096 |
+| that many | The header: JSON, UTF-8 |
+| 32 | The checksum: SHA-256 of everything before it. It needs no key, so it finds damage, never a change made on purpose. |
+| 32 | The header's MAC: HMAC-SHA256 of the same bytes under the header key |
+| `bodyLength` | The body, in upstream's encrypted file format (the byte 2, a new IV, the MAC, then AES-256-CBC) under the body key |
+| 0 or `filesLength` | Only in a backup: the attachments' encrypted files, in the order the body lists them |
+
+**The header** has exactly these fields, named as the prelogin names an account's where there's one:
+
+| Field | What it holds |
+|---|---|
+| `vaultId` | A random UUID, the same for this vault and every copy of it |
+| `saved` | How many times it's been saved, 1 or more, one higher each save |
+| `kdf`, `kdfIterations`, `kdfMemory`, `kdfParallelism` | 1 (Argon2id) and its settings, the memory in MiB |
+| `salt` | The salt, in base64 |
+| `key` | The user key under the stretched master key, a type 2 string |
+| `bodyLength`, `bodySha256` | The encrypted body's length and SHA-256 |
+| `filesLength` | The attachments' encrypted files' lengths, added up |
+
+There's no password hint, name, email, or date: anyone with the file can read the header.
+
+**The body** is JSON: the vault's `name`; `folders` and `ciphers`, each as a sync has them; `removed`, the id and date of each item or folder deleted for good, so a later merge doesn't bring one back; and `files`, each attachment's id and encrypted length. Every save uses a new IV for the body and for each value it encrypts again.
+
+- **The number of items, their kinds, order, dates, folders, and favorites are encrypted too,** unlike in an account's kept sync, where only the values are. What shows is the header, the body's length, and each attachment's length (the total, in a backup).
+- **What's authenticated:** the signature, the version, and every byte of the header, by the header's MAC; the body, by its own MAC and by its hash in the header, which ties it to this save; each attachment, by its own key's MAC. The body's hash matters as much as its MAC: an older body of this vault has a right MAC too, and at the same length would fit under the newest header. Only the hash refuses it (`anotherSavesBody` in the vectors). So without a key, nobody can change, swap, add, take out, or reorder items, and can't put one old item back.
+- **Why values are encrypted twice:** a type 2 string's MAC doesn't say which item or field it's for. On its own it wouldn't notice a password put where a username goes, which a list shows. The body's MAC does.
+- **Unknown versions and fields:**
+  - A version other than 1, or a header field version 1 doesn't have, is refused as made by a newer app. Anything a reader mustn't ignore (a key file, another cipher) is a new version.
+  - A header field missing or given twice is damage.
+  - **In the body, what a version doesn't know is kept.** A save changes the parts of the JSON it knows and leaves the rest of each item as it was. Kinds it doesn't know are listed as made by a newer app, and can be deleted but not edited.
+- **Limits, checked on saving and opening alike, so the app never saves a file it won't open:** a 4,096-byte header, a 64 MiB body, 2 GiB of attachments (so a backup fits on a FAT32 drive, whose largest file is 4 GB), 50,000 items, and 512 KB an item (the server's limit, so it fits an account later). JSON nests at most 128 deep, serde_json's own limit.
+- **Attachments' names on the disk are their ids:** 32 lowercase hex digits made by the app. An attachment whose id is anything else is listed as one that can't be opened, and never becomes part of a path.
+
+### Opening one, in order
+
+Nothing in a file is trusted before step 8, and after it only as far as the person trusts whoever knows its password. Every read is bounded first, and nothing is allocated from a number in the file until that number is checked. Each refusal has its own words.
+
+1. **The first 8 bytes** are the signature; otherwise it isn't a PassBundle vault. Fewer than 16 bytes isn't whole.
+2. **The version** is 1. Version 0 isn't a vault; any other was made by a newer app.
+3. **The header's length** is at most 4,096, or it's too large. A file that ends before the checksum and MAC isn't whole.
+4. **The checksum** matches, or the file is damaged.
+5. **The header:** a field it doesn't know means a newer app; one missing or given twice is damage. Then the KDF's bounds, the lengths' limits, and each value's form: a 16-byte salt, a type 2 key whose ciphertext is exactly a padded 64-byte key, and so on.
+6. **The file's length:** shorter than the header says up to the body's end isn't whole. Longer than its attachments allow is damage. **Ending partway through the attachments still opens the items:** each attachment that isn't all there is listed as missing. Someone's items are worth more than refusing the whole backup.
+7. **The body's SHA-256,** read in pieces, or the file is damaged. All of this is before the password is asked for, so a failing USB drive is never called a wrong password. Then the KDF, and the user key. If that doesn't open, it's a wrong master password. Changed settings, salt, or key look the same here, and the app doesn't claim to know which: after three wrong tries it says the file may have been changed, and to try a backup.
+8. **The header's MAC,** in constant time. If it's wrong: "Something other than PassBundle changed this file." Nothing in it is shown.
+9. **The body,** read now and hashed again against the header, whose MAC is known to be right, so what's decrypted is what was checked. Then its own MAC, then its JSON. An item that doesn't open is listed as damaged, and the rest open, as today. An organization's item is one of those.
+
+**What can't be told:**
+
+- **An old copy of the whole file put back.** It's a real save of this vault, so every check passes. In the app's own storage nothing detects it: whatever this device kept to compare with, even sealed to the device, could be put back with it. Restoring a backup does compare `saved` with the vault here and says how far behind it is, but that's against mistakes. A file outside the app's folder can be compared with the device's own record ("One file the person chooses"). KeePass's format pages describe no protection against this either.
+- **Which of several changes someone made,** or who made them. The file is refused whole.
+- **Two copies of the same vault that went different ways:** each is right on its own. Version 1 never merges them.
+- **Anything by someone who has the master password or the user key.** They can make any file they like.
+
+### The master password
+
+- **Making a vault** ("Use PassBundle without an account"): before any field, three sentences say what this is:
+  - "This vault is only on this device. PassBundle's servers never see it."
+  - "If you forget its master password, nobody can open it, including PassBundle. There's no reset and no hint."
+  - "If you lose this device or delete the app, a backup file is the only way to get it back. Make one, and keep it somewhere else."
+- **The password:** at least 12 characters and "strong" (4 of 4 by zxcvbn, as Health says it), typed twice. "Suggest one" comes first: six random words from the generator, at least 77 bits. Nothing is saved until a box is ticked: "I understand that nobody can reset this password."
+- **The sheet** (choice 5): a PDF that comes with the app, which the person saves or prints themselves. It has blank lines for where the backups are, what the vault is called, the master password, and the date, and says to keep it as they'd keep a passport. The app writes nothing on it, and nothing on it comes from the vault, so saving or printing it can't leak anything.
+- **Checking it's remembered:** three days later, and again a month after that, the app asks for the master password even where a PIN or biometrics is on. Someone who always uses a fingerprint would otherwise find out they've forgotten it when a new phone needs it. "Not now" asks again the next day.
+- **Changing it** (Settings, with the current one typed again, never a PIN or biometrics): a new salt, a new user key, and every value encrypted again in memory, with each attachment's own key wrapped again (its file doesn't change). It goes through each item's JSON, opens every type 2 string with the old key, encrypts those bytes with the new one, and leaves the rest as it is, so it needs to know nothing about the item's kind and loses nothing. A string that doesn't open stops the change, and the vault stays as it was. Then one save, which must pass step 4 of "Saving", with every value compared, before the previous copies are deleted. A crash partway leaves the old file and the old password. It says first: "Backups you've already made still open with the old password. Make a new one and delete them." Someone with an old copy and the old password still has what was in that copy, its attachments included.
+- **Raising the KDF settings** later is the same operation. It's offered after a master password unlock, never done without asking.
+- **Deleting a vault** takes the place of "Sign out", which a local vault doesn't have, and no policy's "sign out" ever reaches one: a local vault's type in the core has no such call (piece 4). It asks for the master password and the vault's name, says when it was last backed up, and offers a backup first. Someone who has forgotten the password can still delete it by typing its name and "delete", after the app says that can't be undone.
+
+### Backups
+
+- **Save a backup** writes the file above, with its attachments, where the person chooses (the pickers Export uses). It's the same encrypted file with the same password, so it doesn't ask for the master password: it's no easier to open than the vault already on the device. Written in pieces, flushed, read back, and opened before the app says it's saved. Where a phone's picker does the copying, so the app can't read the result, it says so: "Open it from where you saved it to check it."
+- **Reminders,** in the vault and nowhere else: after the first five items, then when something has changed and the last backup is more than 30 days old. "Not now" waits a week. Settings always says when the last one was. A backup made on a phone may be in a cloud app the person picked, whose own traffic isn't PassBundle's.
+- **Restore** (on the start screen, and in Settings): pick the file, see whether it's whole, type its master password, and see its name, how many items it has, and how many attachments are missing. It becomes a vault of its own, under a new id on this device, so a PIN or biometrics is set up again.
+  - **A vault that's here already** (the same `vaultId`): both are shown, with their counts and how many saves apart they are, and "Replace" keeps the one here as a previous copy. There's no "Keep both" in version 1: the two would be easy to mix up.
+  - **A file this device has never seen** says: "Only open a vault you made. PassBundle will offer its logins on the sites they name." Someone can be talked into opening someone else's file, password included, and it then holds whatever that person put in it. Its fill rules and templates get the same checks as an account's, and opening it changes nothing outside its own folder.
+
+### Nothing on the network
+
+**What the apps send today,** and what happens for a local vault. "Nothing" means the code can't make the request, not that a setting stops it. The paths are in `core/src/server.rs` unless it says otherwise.
+
+| Today | To whom | A local vault |
+|---|---|---|
+| Checking a server (`GET /api/config`), which the sign-in screen also does **as it opens** | the server | Nothing. The first screen sends nothing until someone picks Sign in or Create account (below). |
+| Making an account and signing in: prelogin, tokens, the known-device check, two-step login's emails, the password hint, single sign-on (with a listener on `127.0.0.1`), a device's approval, the new-device check and its email | the server | Nothing |
+| Sync and refreshing the session; the generator's synced settings; password counts for organizations; the two-step nudge; account recovery at unlock | the server | Nothing |
+| Saving, importing, trashing, archiving, moving, and favoriting items; folders; version history | the server | Nothing: done on the device |
+| Attachments and Sends (an attachment's download may come from another HTTPS address the server names) | the server | Attachments are on the device. There's no Send. |
+| Website icons, and finding a site's "change password" page | the server | Nothing. "Change password" uses the list that comes with the app, then the site itself, in the browser, on a click. |
+| Sign-in requests and new-device checks, every 10 seconds while the app is open; where one comes from is worked out by the server, with no request of its own | the server | Nothing |
+| Push: registering with the server, and asking what's waiting when a message arrives (Android, with a UnifiedPush distributor) | the server; the distributor makes its own connection | Nothing. The vault never registers. |
+| Whether an Android app may use a site's logins and passkeys (`/.well-known/assetlinks.json`, `asset_links.rs`), asked **even while PassBundle is locked** | that site | Off, a choice (choice 7). With only local vaults here and it off, it isn't asked at all. With an account here, the account's rules decide whether it's asked, and the answer is used for a local vault only while its own choice is on. |
+| Update checks, at most once a day as a release opens (`updates/fetch.rs`; `Updater.swift`, `Updater.kt`) | GitHub | **The app's, not the vault's** (choice 6). With no account, there's none until the person answers. "Check for updates" always works on a click. |
+| The Windows update task (the agent's `update.rs`), where an RMM installed it | passbundle.com | **The computer's,** set up by its administrator, and unchanged. |
+| Known-breach checks, and the site rules feed | | The apps make neither today. If they ever do, each is a choice that's off at first for a local vault. |
+| Opening a website, the web vault, or a help page | the person's browser | Only on a click. Nothing offers the web vault for a local vault's items. |
+
+- **The first screen is part of this.** Today a new install may contact two servers before anyone touches it: the sign-in screen asks the server whether it takes new accounts, and a release checks GitHub for updates. So the first start becomes a screen with three choices (Sign in, Create account, Use without an account) that sends nothing. The server is asked after Sign in or Create account, and with no account the update check waits for its answer.
+- **Accounts and local vaults on one device:** the accounts still make their own requests. The promise is about the vault: nothing is sent for it, and nothing in it goes into any request.
+- **Not requests, but things can still leave the device:**
+  - **Universal Clipboard:** on a Mac, what's copied can reach the person's other Apple devices. The core marks a secret as concealed, which clipboard managers respect, but it doesn't ask macOS to keep it on this Mac (`NSPasteboard`'s `currentHostOnly`). A local vault's copies will, and accounts' should too. The iPhone's copies and Windows' already stay off the other devices.
+  - **The OS's own backups:** choice 11.
+  - **A keyboard or another app** that sends what's typed is outside PassBundle.
+
+**How it's checked rather than promised:**
+
+1. **No server to call.** A local vault's type in the core has no server, session, or token. Where an account's code needs one, it doesn't compile for a local vault.
+2. **One way out.** Every HTTP client in the core is made in one module (`net.rs`), which is told who each request is for. Today there are three (`server.rs`, `asset_links.rs`, `updates/fetch.rs`), plus one in the agent and one in each of `Updater.swift` and `Updater.kt`. CI fails if `ureq`, `std::net`, `URLSession`, `HttpURLConnection`, or Dart's `HttpClient` or `Socket` appears anywhere that isn't on a short list, which has a reason for each entry (the single sign-on listener is one).
+3. **Everything refused and recorded.** Test builds give `net.rs` a resolver and a connector (ureq's `Agent::with_parts`) that refuse every name lookup and connection and write each one down, below anything a feature could skip. ureq doesn't promise that part stays the same between releases, so its version is pinned and an upgrade has to pass this test.
+4. **Every call the app can make.** The test makes a vault, locks it, opens it, uses everything above on it, and locks it again. It reads the list of bridge functions from `ffi.rs` (171 today, 8 of them test hooks) and Android's JNI ones, and fails on any it doesn't make on a local vault or have on a list of calls that aren't about one (signing in, updating), with the reason. So adding a feature that adds a call means saying which it is. At the end, the record must be empty.
+5. **A check on the check:** the same walk on an account, against a stand-in server, must record requests. Otherwise an empty record proves nothing.
+6. **Below the core:** the checks above can't see a request made around `net.rs` by a library, Flutter, Kotlin, or Swift. So:
+   - **Linux:** CI runs the real app through the same steps under `strace`, following its threads, and fails on any internet socket or any lookup through the system's resolver.
+   - **Android:** the emulator test compares the bytes the OS says the app has sent (`TrafficStats.getUidTxBytes`) before and after, with the network on.
+   - **iPhone, Mac, and Windows:** nothing automatic yet beyond the list in step 2. By hand at each release: App Privacy Report on an iPhone, and a firewall that asks on a Mac and on Windows. That's the weakest part of the proof.
+
+### What works and what doesn't
+
+| | A local vault |
+|---|---|
+| Logins, notes, cards, identities; templates, fields, folders, favorites, Archive, the trash, bulk actions | Yes. A password's earlier ones stay with it, five as today. |
+| SSH keys, bank accounts, driver's licenses, passports | Shown, copied, and deleted, and kept as they came in by import or a copy from an account. The apps can't edit them yet, and an account's "Edit in web vault" isn't there for a local vault, so it says the app can't edit that kind yet. Editing them in the apps is a piece of its own, which helps accounts too. |
+| Two-step codes | Yes (choice 9) |
+| Passkeys | **Android 14 and later:** used and made in browsers on the list; another app only with choice 7 on. **iPhone (iOS 17 and later):** used at first, if their counter is 0; made, or used with a counter, once the extension can save (piece 15). **Computers:** no, as for accounts (the browser extension has them there). |
+| The generator and its history | Yes |
+| Health: weak, reused, unsecured, expiring | Yes, worked out on the device. Nothing checks known breaches. |
+| Expiration reminders | Yes, on phones while the app is closed too |
+| Attachments | Yes: 500 MB each on a computer, 100 MB on a phone, as for an account, and 2 GiB in all. Each is encrypted with a key of its own in upstream's file format, as a file of its own in `files/`, so saving an item never rewrites them. One too large for this device to open says so. A file is written and flushed before the save that lists it, and deleted once neither the vault nor a previous copy lists it. |
+| Autofill | Android: sign-ins, codes, cards, and addresses, and saving them. Fill rules apply. iPhone: filling at first, saving later (as for accounts). |
+| PIN, biometrics, locking by itself | Yes, as for accounts ("The keys"). No organization's policy applies. |
+| Import | Every format the apps import. Browser import on a computer picks no profile itself, since there's no email to match: the person ticks each one. |
+| Export | Every format the apps export, after the master password. A password-protected one uses the vault's KDF settings, which the web vault can open. |
+| An item's version history | No: the server keeps it. A later version could keep versions in the body. |
+| Send, sharing, organizations, legacy contacts, account recovery, signing in with a device and approving sign-ins, syncing between devices | No. Each needs a server. |
+| The browser extension, the web vault, the command-line tool, script access | No. Each needs an account ("The browser extension" has what the extension would take). |
+
+### Beside accounts
+
+- **Up to five in all,** accounts and local vaults together. Each is its own, as "Several accounts in the apps" has it: keys, choices, locking, PIN, and biometrics. The account menu lists a local vault by its name and color, with "On this device only" and "Delete this vault" where an account has "Sign out". Names and colors are kept in `local.json`.
+- **All accounts** includes an unlocked local vault's items, each with its label, in the same search. An item opens in its own vault.
+- **A new item,** and a sign-in, card, address, or passkey that autofill saves, asks where it goes when more than one is unlocked, the one shown first, as now. With only a local vault unlocked, that's where it goes.
+- **Filling** offers every unlocked account's and local vault's logins, labeled, and each fills only from its own. The same login in both shows twice, with its labels.
+- **No item is dragged or bulk-moved** between a local vault and an account. The two ways across are "Moving into an account" and "Moving out of an account", and both say what they'll do first.
+
+### Organizations
+
+- **Managed devices (choice 10):** PassBundle is managed where an administrator set any of its values: `ServerUrl` or `OrgKeyFingerprint` on computers, `server_url` or `org_key_fingerprint` on phones (`docs/core.md`, "Servers"). There, local vaults are off unless a new value in the same place, `LocalVaults` (`local_vaults` on phones), says `on`. On a device with none of those, `off` turns them off. The install scripts get `-AllowLocalVaults` (`--allow-local-vaults`), and the console shows the phone value to copy. The core reads it and refuses, not just the screens, and only from where the person can't write.
+- **A vault already there when they're turned off** still opens, and isn't deleted: that would destroy the person's own passwords. It's read-only, isn't offered for filling or saving, takes nothing copied from an account, and can be backed up, exported, moved into an account, or deleted. The app says why. No new one can be made or restored.
+- **"Remove individual vault" doesn't turn off local vaults.** It's an organization's rule for its member's account, and no organization's policy reaches another account on the device today. On a device the organization doesn't manage, the person could already use a second account or another password manager. A company that wants them off turns them off by managing the device. Moving into an account that's under the policy is refused, below.
+- **An organization's items stay out of it:**
+  - No call writes an organization's item to a local vault. "Moving out" reads only the person's own items (`organizationId` null), checked in the core, and later an organization's only where its folder gives export and see passwords, the rule for every export ("Folders and permissions").
+  - "Remove individual vault export" (type 10) refuses moving out, as it refuses Export. An item of a kind "Remove card item type" hides isn't in the vault, so it isn't copied.
+  - Items whose passwords someone can't see are always an organization's, so they're never copied.
+  - **What nothing stops:** someone who can see a password can copy it and type it anywhere, a local vault included. It's the same limit as with any other app, and the managed setting is what narrows it.
+
+### Moving into an account
+
+"Move into an account", in a local vault's Settings. The account is one signed in here, or one the person signs in to or makes now. Nothing is sent before they confirm.
+
+1. **What will move, and what won't,** worked out on the device after a fresh sync: how many items of each kind, folders, and attachments and their total size. Then what won't fit, by name, with why:
+   - **Nothing moves** if an organization keeps items out of Personal for that account (type 5). It says to use another account, and never offers a company's shared folder for someone's own passwords.
+   - **Kinds it can't take:** one an organization's policy removes (type 15), or one this app doesn't know. An item with any part this app doesn't know stays too, until the app is updated, so that part isn't lost.
+   - **Too large:** a note over the server's limit (10,000 characters encrypted, unless its operator raised it, which the app can't see), or an item over 512 KB encrypted as it would be sent. One long note refuses a whole import request, and one large item stops it partway, so each is found first.
+   - **Attachments:** without Premium, where the server enforces plans (from the sync, "Plans and billing"), an item moves and its attachments don't. A phone can't send one over 100 MB. How much room the server has left isn't something the app knows, so the server's refusal is shown as it comes.
+   - **The trash** stays behind, and says so.
+   - **What changes:** the server sets its own "created" and "edited" dates, the day of the move. Earlier passwords and their dates, when a password last changed, when a passkey was made, favorites, folders, the archived date, and "Ask for master password" all stay.
+2. **The person types the local vault's master password,** as for Export, with the account unlocked. Until the move ends, the local vault can't be edited, or sign in with a passkey that counts: a counter raised after it was copied would be lost.
+3. **Each item is opened with the local vault's user key and encrypted again with the account's own,** string by string with new IVs, as a new master password does it, and the rest of the item stays as it is. Neither way the core encrypts items today would do: `Vault::encrypt_item` refuses the kinds the apps don't edit, and the import's `import::encrypt` leaves out when a password last changed. Nothing under the local key goes into a request, and neither does the key: they're two random keys, each opened only by its own vault. Each item also gets a hidden field, `keykeeper.moved`, whose value is `<vault id>/<item id>` encrypted like any other value. Our apps hide it, as they hide every `keykeeper.` field, and another app that reads the account shows it as a text field. The vectors have one. PassBundle's own fields (fill rules, templates, expiration dates) first get the checks our own `.json` gets when it's imported (`guard_reserved_fields`), since the vault may have come from someone else's file. Step 6 compares with what those give.
+4. **In batches:** upstream's import (`POST /api/ciphers/import`), at most 250 items and 10 MB a request (the server takes 20 MB), into folders made first (one with the same name is used). It isn't all or nothing, and it answers with no ids. So after each request, whatever it answered, the app syncs and finds what arrived by its mark.
+5. **Attachments,** once their item is there: decrypted on the device, encrypted again under a new key for the account, and sent as any attachment is ("Attachments in the apps"). Each is there only once a sync lists it with that key and name. One of the same name and length that's already on the item is downloaded and compared, and sent only if none is the same.
+6. **Was it all there?** A last sync, then every value of every item (passkeys' ids, keys, and counters too) and every folder is compared with the local vault, and every attachment is downloaded, opened, and compared. That doubles what's transferred, and it's the only proof before someone deletes the other copy. An item counts as moved only if it has the mark **and** all of it is the same. The app says "214 of 214 items and 12 of 12 files are in ana@example.test", or what isn't and why.
+
+- **Running it again, or being cut off partway:** it starts from what's in the account, not from what this device remembers, so it works after a crash, from a restored backup, or on another device with a copy of the vault. An item with its mark that's the same is done, and one in the account's trash is shown, never sent again. One whose mark is there but whose values differ (edited since, in either place) is shown with both, and the person keeps the account's or adds this one to "Check these: from this device". It's never counted as moved without them, and never overwrites.
+- **A request the server is still working on** when the app gives up could add items after the app has looked, so they'd be sent twice. After an unanswered request the app waits and syncs until two syncs in a row agree. If two items still have the same mark, and every value is the same, the newer goes to the account's trash. Two that differ are left, and shown.
+- **Passkeys keep working:** the same credential ID, private key, user handle, and counter, encrypted again. If the account already has a passkey with that credential ID (from an earlier export), its login is shown rather than added. A site can't tell the copies apart. Once an item has moved, only the account's copy signs, so a counter never goes backward.
+- **Afterward (choice 12):** each item that arrived is marked as moved in the local vault, in the one save after the check. Moved items are read-only, and left out of autofill, passkeys, All accounts, Health, and reminders. What didn't fit can still be edited and used. Once nothing is left that isn't moved, the vault says "Moved to ana@example.test on December 1, 2026" and offers to delete itself. It's kept until the person deletes it, and backups stay where they are. "Use this vault again" turns the marks off, after saying that the two copies won't match from then on, and that a passkey that counts should be used from only one of them.
+
+### Moving out of an account
+
+"Copy to this device" in an account's Settings, to a new or existing local vault:
+
+- **It's a copy.** Nothing in the account changes.
+- **The same rules as Export:** the account's master password itself, the person's own items that aren't in the trash, archived ones too, and type 10 refuses it. Attachments are downloaded, checked, and encrypted again with new keys, after the app says how much there is.
+- **Each item is opened with the account's key and encrypted again with the local vault's.** The account's key is never in the file, so the file says nothing about the account's keys. The body keeps which account and item each came from (`copiedFrom`, the server, the account's id, and the item's id), so copying again skips what's here. An item that changed since is listed, and the person picks, as in a move.
+- **A passkey whose counter isn't 0 isn't copied,** and it says so: the account still uses it, and a second copy would send the site an old number. One at 0 is copied and works from both.
+- It isn't a sync: later changes in the account don't reach the copy.
+
+### One file the person chooses (later)
+
+Choice 1's B, as KeePass does it. **The working vault stays in the app's storage, and the person links a file to it.** The linked file is the same bytes as a backup. Opening the vault takes in the file's changes, and each save writes it. Filling then works when the USB drive isn't plugged in, and on the iPhone, where the extension may not reach the file at all. It also means an encrypted copy stays on each device, which the app says. "Don't keep a copy here", for computers, could follow.
+
+- **Two devices changing the same file:** each device keeps the last copy it took in, so it can tell whose change is whose (a three-way merge by item). An item changed on one side takes that side's. One changed on both keeps the newer by date, and the other becomes an item in "Check these: changed on two devices", so a clock that's wrong can't lose a password. An item edited on one side and deleted on the other stays. `removed` is in version 1 so items deleted before this exists aren't brought back. KeePass also merges entry by entry, using the time of the last change, and keeps the older version in the entry's history.
+- **A new master password on one device** makes a new user key, so the others can't open the file. They ask for the new password, take the file in, and then merge what they hadn't saved yet. If two devices each set one, the app asks for both and keeps the one chosen.
+- **An old copy put back** can be caught here: if `saved` is lower than this device's record, or the same with another MAC, the app says the file is older, or went another way, and asks before taking it in. It may only be a sync tool that hasn't finished. A device that hasn't seen the vault before can't tell.
+- **A half-written file:** on computers, the save above (new file, flush, rename), in the file's own folder. FAT32 and exFAT have no journal, and pulling the drive out can damage more than one file. So the device's own copy is always saved first, and a damaged linked file can be written again from it.
+- **A sync tool's conflict copies** ("(conflicted copy)", ".sync-conflict-"): on computers, the app looks in the linked file's own folder for files with the same `vaultId`, and offers to merge them by name. On phones it can't see the folder, so "Merge another copy" opens one with the picker. A merged copy is never deleted by the app.
+- **Locking:** only between processes on one computer, on a file in the app's own storage. No lock file goes beside the linked one: a sync tool would copy it and leave it behind, and network drives don't always honor the OS's locks. Two devices that save at once are a conflict copy, which merges.
+- **Android:** the system's document picker, with access kept across restarts (`takePersistableUriPermission`). Android drops it if the file is moved or deleted, and the person picks it again. Writing goes to whatever app provides the file, in place: there's no rename over the old one, no lock, and some providers are cloud apps with their own traffic and their own delays. So every write is read back, and the device's copy is the one that counts.
+- **iPhone:** the Files picker, a security-scoped bookmark, and file coordination (`NSFileCoordinator`). The file may still be downloading. AutoFill uses the device's copy, and the app takes the file in when it opens.
+
+### The browser extension (later)
+
+The extension needs an account, and can't read files on the computer. What it would take to fill from a local vault:
+
+- **The app answers, not the agent:** the agent has no vault and no keys of its own, and keeps none here. The extension asks for a site's logins through the native-messaging host and the agent, which only pass messages along, as for Windows Hello. The desktop app, open and unlocked, answers with names and usernames, then one login's values once it's picked. The app never sends the vault, its keys, or the whole list.
+- **In the extension:** a second source of items beside upstream's account storage, for someone who may have no account, across upstream's state, menus, saving, and passkeys. That's most of the work.
+- **The risks:**
+  - **The agent can't tell who's asking** ("Biometric unlock"). Today every key it hands out needs a Windows Hello prompt. A channel that answered for any site while the app is unlocked, with no prompt, would let any program running as the person ask for every site's password. Malware like that is out of scope, but this would be easier for it than reading the app's memory.
+  - **Pairing only helps so much:** each browser profile would be approved in the app with a code both show, and have its own key. But a program running as the person can read that key from the profile.
+  - **So at least:** off until turned on; never a list without a site, or a value without a pick; a prompt in the app for a browser's first use after each unlock; a limit on how many sites can be asked about before asking again; and a list in the app of what was filled, where, and when.
+  - **The page's address is whatever the other end says it is,** so the app can't check that it's really the site.
+- **It needs its own design note and vectors,** and comes after everything else.
+
+### Compared with KeePass (KDBX 4)
+
+From KeePass's own documentation only ([the format](https://keepass.info/help/kb/kdbx.html), [what KDBX 4 changed](https://keepass.info/help/kb/kdbx_4.html), [security](https://keepass.info/help/base/security.html), [synchronizing](https://keepass.info/help/v2/sync.html)). No source code of KeePass or its ports was read.
+
+| | KDBX 4 | A local vault |
+|---|---|---|
+| What's encrypted | Everything but the header | The same |
+| Damage, found with no key | SHA-256 of the header | The same, and the body's SHA-256 in the header, so it's found before the password is typed |
+| Changes | HMAC-SHA256 of the header, under a key from the master key, and of each 1 MB block before it's decrypted | HMAC-SHA256 of the header, under a key from the user key, so a PIN or biometrics checks it too; the body's hash inside the header, its own MAC before it's decrypted, and one for each attachment |
+| The KDF | AES-KDF, Argon2d, or Argon2id, at whatever the file says (the format allows Argon2 at 8 KiB and 1 pass) | Argon2id only, refused under 64 MiB, 3 passes, and 4 lanes |
+| A second factor | Key files, key providers, the Windows account | None in version 1 |
+| A new key | A new seed each save, so a new encryption key | A new IV each save, and a new key with each new master password |
+| Attachments | In the database, which each save writes again | Files of their own beside it, in the one file only in a backup |
+| What a reader doesn't know | It may open a newer minor version and ignore what it doesn't know, with a warning that data may be lost | It refuses a newer version and unknown header fields, and keeps unknown parts of the body |
+| Two changed copies | Merged entry by entry, the older kept in the entry's history | Later, with both kept |
+| An old copy put back | Not described | Not detected in the app's storage; later, for a linked file, detected by a device that has seen a newer one |
+
+- **Taken from it:** encrypting everything, the checksum that tells damage from a wrong password, checking the header before decrypting anything, and merging by item.
+- **Importing .kdbx (choice 15):** it needs AES-KDF, Argon2d, ChaCha20, and Salsa20, only to read, and an XML reader for someone else's file, which is the most exposed code in this design. If it's built, it's with maintained libraries under a compatible license, the bounds above on what the file asks for, and fuzzing. It uses no Bitwarden code: the web vault reads .kdbx with the SDK, which the core can't link.
+
+### Threat model
+
+- **Someone with a copy of the file** (a stolen laptop without disk encryption, a lost USB drive, a cloud app's backup): they can guess the master password offline, as often as they like and forever. Nothing here limits tries, so the KDF and the password are all there is:
+  - **What the KDF does:** on the Mac above, 6 passes allow at most about 5 guesses a second on each core. If 1,000 such computers with 8 cores each could keep that up, they'd try about 38,000 a second. At that rate, half the possibilities of three random words take about 70 days, of four about 1,500 years, and of six about 90 billion years. Graphics cards and special hardware change those numbers, and nothing here measured them. They don't change that six random words are out of reach, and that a password from a leaked list is found at once, whatever the KDF.
+  - **What they can see anyway:** how many times it was saved, its size, its settings, its id (so that two copies are the same vault), and attachments' sizes.
+  - Each copy can be guessed at its own password, so an old backup with a weaker one is the easier target.
+- **Someone who can change the file** (a sync service, another account on the computer, a stolen and returned drive): they can break it or delete it, so keep a backup elsewhere. They can't read it, change an item, or weaken the KDF unnoticed, and they can't make another vault's header or body fit ("Opening one, in order"). They can make it look as if the password is wrong, by changing the salt, the settings, or the key and putting the checksum right. They can also put their own vault in its place, which the person's password doesn't open.
+- **Someone who can put an old copy back** gets whatever was true then: a password since changed, an item since deleted, or the old master password. Nothing in the app's storage detects it (above). It shows nothing to someone without the password for that copy.
+- **Someone who gives the person a file and its password:** see "Backups". It's parsed as untrusted the whole way, and its KDF's memory is capped. Its contents are whatever they chose, as with any file that's imported.
+- **Malware running as the person** is out of scope, as for accounts: it can read an unlocked vault's memory and the master password as it's typed. A keylogger and a copy of the file are enough.
+- **A shared computer:** with separate accounts on it, the folder is the person's alone (an administrator can still read the file). With one account, anyone who uses it can copy the file and guess at it, or delete it. Nothing makes a local vault safe on an account people share, and the app says so as the vault is made there: "Anyone who uses this computer's account can copy this vault." It locks when the computer sleeps or its screen locks, like accounts, and the app doesn't remember its master password.
+- **A lost or broken device** loses the vault without a backup, and a forgotten master password loses the vault and every backup made with it. These are the likeliest ways to lose everything, so the reminders, the sheet, and the checks that it's remembered are part of the first release.
+- **PassBundle** can't help, reset it, or know the vault exists. A bad update could still read an open vault, as it could with an account; "Desktop updates" says what protects that.
+
+### Test vectors
+
+`docs/vectors/local-vault-v1.json`, made by `make-local-vault-v1.mjs` with plain Node (24.7 or later, for Argon2 in its crypto) from fixed made-up inputs, the same bytes every time:
+
+```bash
+node docs/vectors/make-local-vault-v1.mjs > docs/vectors/local-vault-v1.json
+node docs/vectors/check-local-vault-vectors.mjs docs/vectors/local-vault-v1.json
+node docs/vectors/check-local-vault-vectors.mjs docs/vectors/local-vault-v1.json <a passbundle-clients checkout>
+```
+
+- **What they hold:**
+  - Every key in "The keys", the whole file, and its parts. The vault has an item of each of the eight kinds, each kind of field, an earlier password, a passkey, an archived item, one in the trash, and two attachments. Its backup has them inside.
+  - The same vault saved twice, then with a new master password.
+  - The PIN's key, and an account's, which doesn't open it.
+  - An item encrypted again for an account, with its mark, and everything that isn't encrypted (its dates, how websites match, favorites) as it was.
+  - A file with parts version 1 doesn't know, which must be kept, and an attachment id that must never become a path.
+- **What must be refused, and why:**
+  - A wrong password, and the old one after a change.
+  - Settings under each bound, in files made whole with the right keys, so only the bounds refuse them; settings over each bound, and PBKDF2, under a right header MAC; and settings or a salt changed with the checksum put right, opened with the password and with the user key.
+  - A changed save count and vault id; an older body put back under a new header, with its hash put right, and one of the same length under an untouched header, which only the body's hash refuses (`anotherSavesBody`); the old key over a new body; two blocks of the body swapped; one attachment in place of another.
+  - Another vault's MAC, and a MAC or body under the user key itself.
+  - One bit changed in the header, the checksum, and the body (the header's and the body's with a wrong password too, since damage is found first), and a byte after the end.
+  - Other versions and another signature; a header, body, and attachments over the limits; header fields unknown, twice, and missing; a key that's too short, or has no MAC; and the file cut at 14 lengths. A backup cut in its last attachment still opens its items.
+- **The checker** reads them with its own reader, in the order above, not with the maker's code. It opens every value, checks that nothing is missing or extra, and runs each refusal. With a clients checkout it does all of it again with upstream's crypto (the SDK's public `PureCrypto`) for the master key, the user key, every value, the bodies, and the attachments. HKDF, the checksum, the header's MAC, and the PIN's Argon2id are Node's in both. Then, with Node and the user key, it flips a bit in every byte of a whole file (in the header, also with the checksum put right) and cuts the file to every shorter length: none may open.
+- **Whether the refusals catch a missing check:** while this was written, checks were taken out of the checker's reader one at a time, and the vectors had to fail each time. The first run, of 11, found that nothing failed without the body's hash, which is why `anotherSavesBody` is there. The second, of 16, caught every one. That was done by hand and isn't in CI. Piece 2 does the same with the core's reader.
+- **Tier 1** checks that the file is what its maker makes, and runs the checker with upstream's crypto. When piece 2 copies it to passbundle-apps, each repo's CI checks that the copies are the same. The core must make each key, header, checksum, and MAC exactly, and the body's and attachments' bytes from their plain text. The body's JSON is the exception: its fields may be in any order.
+
+### Build order
+
+Each piece is tested on its own, and piece 1 helps accounts as soon as it lands. S, M, and L compare them with each other. **None of them needs anything from the server.** Pieces 1 to 10 are the first release, on computers and Android, since making a vault mustn't ship without backups, the managed setting, or the network checks. Piece 11 is the iPhone's, which is waiting on an Apple Developer account anyway.
+
+| # | Piece | Size | What changes | Tests |
+|---|---|---|---|---|
+| 1 | One way out to the network | M | `net.rs`, with the three HTTP clients in the core moved to it, unchanged otherwise; CI's list of who may use the network; the recorder in test builds | Today's tests; the recorder refuses and writes down a lookup and a connection; an account's walk records requests; CI's check fails on a planted one |
+| 2 | The file | M | Reading and writing it in the core, with every limit; no screens or storage | The vectors, byte for byte; each check taken out in turn; every byte changed and every length cut; fuzzing; a phone that can't find the memory; **Argon2id timed on the slowest phones we can get, and choice 3 settled** |
+| 3 | Saving | M | The steps in "Saving", the lock, previous copies, and finding a whole one | Stopped at every step (a crash, a full disk, a folder that can't be written, the read-back not matching): one whole file is always there; two processes saving different items, and the same one; a partial file and a link left behind; today's `Accounts::open` leaves `local/` alone |
+| 4 | A local vault in the core | L | An app with no server: making, opening, locking, deleting, and changing the password (every string encrypted again where it is); items, folders, the trash, Archive, bulk actions, codes, the generator, Health, reminders, and Export; no RSA key where there are no organizations | Each feature on a local vault; a new password, stopped at every step; unknown parts kept through each kind of edit; "sign out" isn't there to call; the network walk over every bridge function, with its check on an account |
+| 5 | Backups | S | Save and restore in the core | Back up, then restore, on an empty device and over a newer and an older vault; one cut off; one with a bad id; nothing outside its folder changed |
+| 6 | The managed setting | S | `LocalVaults` in the core and where each platform's administrator sets it; the install scripts (and their test scripts on disposable machines); the console's values | Allowed, off, and managed with nothing set, on each platform; not read where the person can write; a vault already there stays and is read-only |
+| 7 | The screens | L | The first screen that sends nothing, making a vault, unlocking, Settings, backups and reminders, the sheet, the password checks, and the account menu and All accounts with a local vault in them | The app's tests on a computer and a phone; the first screen, then making a vault, with nothing recorded; `strace` on the Linux app and the byte count on Android's emulator |
+| 8 | PIN and biometrics | S | The same code, with this device's id for the vault; a Mac's copies kept on it | The PIN vector; a file with an account's id can't touch that account's key; a changed file alone doesn't turn either off; a new password does |
+| 9 | Android filling and passkeys | M | Autofill, saving, and passkeys for local vaults; the website check's choice | The emulator's tests with a local vault, and with both; a site's answer not used while the choice is off; nothing recorded with the choice off |
+| 10 | Import | S | The apps' imports, files and browsers, into a local vault | Each format's tests, into a local vault; nothing recorded |
+| 11 | iPhone AutoFill, reading | M | The extension opens local vaults and signs in with passkeys at 0; `local/` kept out of backups | The simulator's extension tests; a counting passkey refused before it signs; **memory on a real iPhone at 64 MiB, with the largest vault it can open** |
+| 12 | Attachments | M | `files/`, in backups too | The vectors' files; stopped between the file and the save; a missing, swapped, and cut one; the 2 GiB limit; cleaning up only what nothing lists |
+| 13 | Moving into an account | L | The plan, the move, the mark, the comparison, and what moved items can do | Against a real server: every kind, passkeys that then sign in, a policy of each type, plans enforced, notes and items too large; cut off before, during, and after each request, and with its answer lost; run twice, from a restored backup, and after an edit on each side; every request's bytes searched for the local keys and strings |
+| 14 | Moving out of an account | M | The copy, Personal only; then an organization's items, with the apps' export of them | Against a real server: no organization's item, whatever its access, until the export rule is built; type 10; a counting passkey left out; run twice |
+| 15 | iPhone AutoFill, saving | M | Making passkeys and raising counters from the extension, with piece 3's lock | Two processes; suspended while saving; the app and the extension changing the same login |
+| 16 | Editing SSH keys and the newer kinds in the apps | M | The editor, for accounts too | The app's tests, and the web vault opening what it saves |
+| 17 | Importing .kdbx | M | A reader with its own libraries and limits | Files made by KeePass itself, with each KDF and cipher; fuzzing; its limits |
+| 18 | One file the person chooses | L | Linking, merging, conflict copies, and each phone's picker | A merge of every pair of changes; clocks that are wrong; password changes on both sides; an old copy; a drive pulled out; a provider that's slow or writes badly |
+| 19 | A key file, then a security key | M | Version 2 of the file, with its own note and vectors | Version 1 refuses version 2; losing the file or the key |
+| 20 | The browser extension | L | Its own design first ("The browser extension") | Its own |
+
+### Not in this
+
+- **Syncing between devices.** That's what an account, or the linked file later, is for.
+- **Merging** two copies of a vault, before piece 18.
+- **Detecting an old copy** put back in the app's own storage.
+- **A recovery code, or anyone who can recover it.** Legacy contacts and account recovery need a server.
+- **Normalizing a master password's characters.** An accented letter can be one character or two, and a keyboard on another device could type it the other way. Accounts have the same limit, but a local vault has nobody to reset it. The app points out such characters as the password is made, and the suggested words have none.
+- **Moving items into an organization's shared folder** straight from a local vault.
+
 ## Health (better than Watchtower)
 
 Reports are only useful if they lead to a fix.

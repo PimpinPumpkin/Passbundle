@@ -482,8 +482,25 @@ function everything(crypto) {
       m.marker === `${v.vault.vaultId}/${m.from}`,
     "moved: only the mark that says where it came from is added",
   );
+  // What isn't encrypted is as it was: the dates, how each website matches,
+  // what a linked field is linked to. Left out: what's the server's to say,
+  // the attachments (sent after), and the mark.
+  const unencrypted = (item, fields) => {
+    const kept = Object.fromEntries(
+      ["type", "favorite", "reprompt", "archivedDate", "login", "passwordHistory"].map((name) => [name, item[name]]),
+    );
+    return JSON.stringify({ ...kept, fields }, (_, value) =>
+      typeof value === "string" && value.startsWith("2.") ? "encrypted" : value,
+    );
+  };
+  const inTheVault = vault.body.ciphers.find((c) => c.id === m.from);
+  check(
+    unencrypted(inTheVault, inTheVault.fields) === unencrypted(m.item, m.item.fields.slice(0, -1)) &&
+      m.item.login.passwordRevisionDate !== null,
+    "moved: everything that isn't encrypted is as it was",
+  );
   const sent = JSON.stringify(m.item);
-  const inVault = Object.values(strings(vault.body.ciphers.find((c) => c.id === m.from)));
+  const inVault = Object.values(strings(inTheVault));
   check(!inVault.some((text) => sent.includes(text)), "moved: no string is one from the vault");
   check(
     ![v.vault.userKey, v.vault.key, v.vault.headerKey, v.vault.bodyKey].some((key) => sent.includes(key)),
