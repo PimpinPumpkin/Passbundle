@@ -63,7 +63,10 @@ const type2File = (key, iv, plain) => {
   return Buffer.concat([Buffer.from([2]), iv, mac, data]);
 };
 
+// The largest whole number every reader has exactly: 2^53 - 1.
+const MOST = Number.MAX_SAFE_INTEGER;
 const limits = {
+  number: MOST,
   headerBytes: 4096,
   bodyBytes: 64 * 1024 * 1024,
   filesBytes: 2 * 1024 * 1024 * 1024,
@@ -76,13 +79,19 @@ const kdfMost = { kdf: 1, kdfIterations: 10, kdfMemory: 256, kdfParallelism: 16 
 const HEADER_KEY = "keykeeper local vault header v1";
 const BODY_KEY = "keykeeper local vault body v1";
 
-// The master key: Argon2id (version 0x13) of the master password as typed
-// (UTF-8), with the salt's SHA-256, 32 bytes: an account's construction
-// (docs/core.md, "Keys from the master password") with 16 random bytes
-// where an account has its email.
-const masterKeyOf = (password, salt, kdf) =>
+// The master password's bytes: what was typed in Unicode Normalization Form
+// C, as UTF-8, and nothing else changed. An account's is used as typed: this
+// is the one step that differs.
+const passwordBytes = (typed) => utf8(typed.normalize("NFC"));
+
+// The master key: Argon2id (version 0x13) of those bytes, with the salt's
+// SHA-256, 32 bytes: an account's construction from there on (docs/core.md,
+// "Keys from the master password"), with 16 random bytes where an account
+// has its email.
+const masterKeyOf = (password, salt, kdf) => masterKeyFrom(passwordBytes(password), salt, kdf);
+const masterKeyFrom = (message, salt, kdf) =>
   argon2Sync("argon2id", {
-    message: utf8(password),
+    message,
     nonce: sha256(salt),
     memory: kdf.kdfMemory * 1024,
     passes: kdf.kdfIterations,
@@ -150,6 +159,7 @@ const save = (name, keys, { vaultId, saved, bodyText, filesLength = 0 }) => {
 /** What a vector says of a vault's keys. */
 const shownKeys = (keys) => ({
   password: keys.password,
+  passwordBytes: b64(passwordBytes(keys.password)),
   salt: b64(keys.salt),
   argon2Salt: b64(sha256(keys.salt)),
   ...keys.kdf,
@@ -670,7 +680,9 @@ for (const [name, kdf] of [
   ["tooMuchMemory", { kdf: 1, kdfIterations: 3, kdfMemory: 257, kdfParallelism: 4 }],
   ["tooManyPasses", { kdf: 1, kdfIterations: 11, kdfMemory: 64, kdfParallelism: 4 }],
   ["tooManyLanes", { kdf: 1, kdfIterations: 3, kdfMemory: 64, kdfParallelism: 17 }],
-  ["pbkdf2", { kdf: 0, kdfIterations: 2000000, kdfMemory: null, kdfParallelism: null }],
+  // The rest in Argon2id's bounds, and the key made with Argon2id: only
+  // `kdf` says it isn't.
+  ["pbkdf2", { ...kdfFloor, kdf: 0 }],
 ]) {
   const text = headerText({
     vaultId: smallId,
@@ -810,6 +822,19 @@ refuse("somethingAfterTheEnd", "damaged", Buffer.concat([save4.file, Buffer.from
 const reversioned = (version, options = {}) => fileOf(save4.header, body4, smallKeys.headerKey, { version, ...options });
 refuse("version2", "newerApp", reversioned(2), "A later version, with its checksum and MAC right.");
 refuse("version0", "notAVault", reversioned(0), "No version has been 0.");
+refuse("versionLargest", "newerApp", reversioned(0xffffffff), "The largest version 4 bytes hold: -1 to a reader that takes them as signed.");
+refuse(
+  "headerEmpty",
+  "damaged",
+  fileOf("", body4, smallKeys.headerKey),
+  "A header 0 bytes long, with its checksum and MAC right.",
+);
+refuse(
+  "headerLongest",
+  "tooLarge",
+  Buffer.concat([start(0xffffffff), Buffer.alloc(64)]),
+  "The longest header 4 bytes can say: -1 to a reader that takes them as signed, which is under every limit.",
+);
 refuse(
   "anotherSignature",
   "notAVault",
@@ -864,6 +889,151 @@ refuse(
   "The key as a type 0 string, which has no MAC.",
 );
 
+// Each number in the header: in every form but the one it may have, and
+// out of its range, including numbers that a reader with too few bits, or
+// one that reads them as floating point, would take for the right one. Each
+// is under a right checksum and MAC, so only the number is refused. These
+// are save 4's header with one number changed, as text: the file is the
+// start, the header, its checksum, its MAC under save 4's header key, and
+// save 4's body.
+const numberFields = ["saved", "kdf", "kdfIterations", "kdfMemory", "kdfParallelism", "bodyLength", "filesLength"];
+const withNumber = (field, text) => {
+  const pattern = new RegExp(`"${field}":\\d+`, "g");
+  if (save4.header.match(pattern)?.length !== 1) {
+    throw new Error(`the header doesn't have ${field} once`);
+  }
+  return save4.header.replace(pattern, `"${field}":${text}`);
+};
+const headers = [];
+const refuseNumber = (field, text, because, about) =>
+  headers.push({ field, number: text, because, about, header: withNumber(field, text) });
+for (const field of numberFields) {
+  const right = header4[field];
+  refuseNumber(field, `${right}.0`, "damaged", "A fraction, though it's a whole number.");
+  refuseNumber(field, `${right}e0`, "damaged", "An exponent, though it's the same number.");
+  refuseNumber(field, `${right}E+0`, "damaged", "An exponent, the other way.");
+  refuseNumber(field, `-${right}`, "damaged", "A minus sign (-0 is 0 to many readers).");
+  refuseNumber(field, `+${right}`, "damaged", "A plus sign.");
+  refuseNumber(field, `0${right}`, "damaged", "A leading zero.");
+  refuseNumber(field, `"${right}"`, "damaged", "A string.");
+  refuseNumber(field, "null", "damaged", "Nothing.");
+  refuseNumber(field, `${MOST}.4`, "damaged", "A fraction that floating point rounds to 2^53 - 1.");
+  refuseNumber(field, `${2n ** 53n}`, "damaged", "2^53: one over the most any number may be.");
+  refuseNumber(field, `${2n ** 53n + 1n}`, "damaged", "2^53 + 1, which floating point reads as 2^53.");
+  refuseNumber(field, `${2n ** 64n + BigInt(right)}`, "damaged", "The right number and 2^64: the right one to a reader that drops what's over 64 bits.");
+}
+refuseNumber("saved", "0", "damaged", "Never saved.");
+for (const field of ["kdf", "kdfIterations", "kdfMemory", "kdfParallelism"]) {
+  refuseNumber(field, `${2 ** 32 + header4[field]}`, "weakKdf", "The right number and 2^32: the right one to a reader with 32 bits.");
+}
+for (const field of ["bodyLength", "filesLength"]) {
+  refuseNumber(field, `${2 ** 32 + header4[field]}`, "tooLarge", "The right number and 2^32: the right one to a reader with 32 bits.");
+}
+// Each number but bodyLength, whose body would be 64 MiB, as large as it
+// may be. filesLength, 2^31, is more than 32
+// signed bits hold. Opened with the user key, so nothing is derived at
+// these settings (a key under them isn't in the header).
+const mostFiles = limits.filesBytes;
+const edgeHeader = headerText({
+  vaultId: smallId,
+  saved: MOST,
+  kdf: kdfMost,
+  salt: smallKeys.salt,
+  key: smallKeys.key,
+  body: body4,
+  filesLength: mostFiles,
+});
+
+// A vault whose master password is typed three ways that look the same:
+// composed (which is NFC already), decomposed, and a mix with other
+// characters that NFC replaces. Every character is old enough that any
+// Unicode version's NFC is the same. Its spaces, capitals, full-width
+// letter, and ligature stay as they are: trimming, folding case, or NFKC
+// would change them, and NFD the rest.
+const typedComposed = " \u00c5ngstr\u00f6m caf\u00e9 \ud55c\uae00 q\u0323\u0307 \u0915\u093c \uff21\ufb01 ";
+const typedDecomposed =
+  " A\u030angstro\u0308m cafe\u0301 \u1112\u1161\u11ab\u1100\u1173\u11af q\u0323\u0307 \u0915\u093c \uff21\ufb01 ";
+const typedMixed =
+  " \u212bngstr\u00f6m cafe\u0301 \u1112\u1161\u11ab\uae00 q\u0307\u0323 \u0958 \uff21\ufb01 ";
+for (const typed of [typedComposed, typedDecomposed, typedMixed]) {
+  // Written out above, not taken from this Node's Unicode.
+  if (!passwordBytes(typed).equals(utf8(typedComposed))) {
+    throw new Error("a typed form isn't the same in NFC");
+  }
+}
+const nfcKeys = keysOf("a password in NFC", typedComposed, bytes(0xd0, 16), kdfFloor, bytes(0x10, 64));
+const nfcBody = smallBody("a password in NFC", nfcKeys.userKey, "not-a-real-password-9", null);
+const nfcId = "c2a9d1b0-5e47-4f36-8a1d-9b0c7e5f2d64";
+const nfcSave = save("a password in NFC", nfcKeys, { vaultId: nfcId, saved: 1, bodyText: nfcBody.text });
+const codePoints = (text) => [...text].map((c) => c.codePointAt(0).toString(16).padStart(4, "0")).join(" ");
+const typedForm = (name, about, typed) => {
+  const asTyped = masterKeyFrom(utf8(typed), nfcKeys.salt, nfcKeys.kdf);
+  return {
+    name,
+    about,
+    codePoints: codePoints(typed),
+    utf8: b64(utf8(typed)),
+    masterKeyWithoutNfc: b64(asTyped),
+    sameWithoutNfc: asTyped.equals(nfcKeys.masterKey),
+  };
+};
+const typedForms = [
+  typedForm("composed", "Already in NFC: the only form that opens it with or without normalizing.", typedComposed),
+  typedForm("decomposed", "Each accent after its letter, and each Hangul syllable as its parts.", typedDecomposed),
+  typedForm(
+    "mixed",
+    "Some of each, the angstrom sign (U+212B) for the letter, two marks in the other order, and a Devanagari letter that NFC takes apart (U+0958).",
+    typedMixed,
+  ),
+];
+if (typedForms.map((form) => form.sameWithoutNfc).join() !== "true,false,false") {
+  throw new Error("skipping NFC doesn't change the key where it should");
+}
+const otherPasswords = [
+  ["trimmed", "Without the space at each end.", typedComposed.trim()],
+  ["lowerCase", "In lower case.", typedComposed.toLowerCase()],
+  ["nfkc", "In NFKC, which makes the full-width letter and the ligature plain ones.", typedComposed.normalize("NFKC")],
+  ["withoutAccents", "Without its accents.", typedComposed.normalize("NFD").replace(/[\u0300-\u036f]/g, "")],
+].map(([name, about, text]) => ({ name, about, codePoints: codePoints(text), utf8: b64(utf8(text)) }));
+
+// Setting a password: what the app answers before it asks whether it's
+// strong. Each `utf8` is what was typed, as bytes.
+const setting = [
+  ["ok", "12 characters.", utf8("caf\u00e9 au lait"), 12],
+  ["ok", "The same 12, decomposed: 13 code points as typed, and 12 in NFC.", utf8("cafe\u0301 au lait"), 12],
+  ["tooShort", "12 code points as typed, and 11 in NFC: the count is after NFC.", utf8("cafe\u0301 au lai"), 11],
+  ["tooShort", "6 emoji: 6 code points, though 12 of UTF-16's units and 24 bytes.", utf8("\u{1f511}".repeat(6)), 6],
+  [
+    "ok",
+    "2 of what a person sees as one character (a family, joined by U+200D), 14 code points: code points are what's counted.",
+    utf8("\u{1f468}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}".repeat(2)),
+    14,
+  ],
+  ["ok", "12 spaces: nothing is trimmed (and it isn't strong).", utf8(" ".repeat(12)), 12],
+  ["ok", "A private-use character, which is assigned and never changes.", utf8("private use \ue000"), 13],
+  [
+    "unassigned",
+    "U+40000, in a plane with nothing assigned: a later Unicode could give it properties that change its NFC.",
+    utf8("unassigned \u{40000}"),
+    null,
+  ],
+  ["unassigned", "U+FDD0, a noncharacter: never assigned.", utf8("noncharacter \ufdd0"), null],
+  ["notText", "U+0000, where a C string would end.", utf8("a zero byte \u0000 in it"), null],
+  ["notText", "U+FFFD, which broken text becomes, whatever it was.", utf8("replaced \ufffd here"), null],
+  [
+    "notText",
+    "Bytes that aren't UTF-8 (half a surrogate pair): refused, never replaced.",
+    Buffer.concat([utf8("half a pair "), Buffer.from([0xed, 0xa0, 0xbd])]),
+    null,
+  ],
+  ["notText", "Bytes that aren't UTF-8 (cut in the middle of a letter).", utf8("cut short caf\u00e9").subarray(0, -1), null],
+].map(([answer, about, typed, counted]) => ({
+  answer,
+  about,
+  utf8: b64(typed),
+  ...(counted == null ? {} : { counted }),
+}));
+
 const cutAt = [
   0,
   7,
@@ -890,6 +1060,16 @@ const vectors = {
     signature: b64(SIGNATURE),
     version: 1,
     limits,
+    headerNumbers: {
+      about: "Each number's least and most. bodyLength is also 1 more than a multiple of 16, which its most here is.",
+      saved: [1, MOST],
+      kdf: [kdfFloor.kdf, kdfMost.kdf],
+      kdfIterations: [kdfFloor.kdfIterations, kdfMost.kdfIterations],
+      kdfMemory: [kdfFloor.kdfMemory, kdfMost.kdfMemory],
+      kdfParallelism: [kdfFloor.kdfParallelism, kdfMost.kdfParallelism],
+      bodyLength: [65, limits.bodyBytes - 15],
+      filesLength: [0, limits.filesBytes],
+    },
     kdfFloor,
     kdfWritten,
     kdfMost,
@@ -898,7 +1078,7 @@ const vectors = {
   },
   vault: {
     about:
-      "masterKey is Argon2id (version 0x13) of `password` (UTF-8, as typed) with argon2Salt, the SHA-256 of the 16 salt bytes. stretchedKey is HKDF-Expand-SHA256 of it with info \"enc\" (32 bytes), then \"mac\" (32 bytes). key is userKey as a type 2 string under stretchedKey with keyIv. headerKey (32 bytes) and bodyKey (64 bytes) are HKDF-Expand-SHA256 with the 64-byte userKey as the PRK and each info in `format`. `opens` is what each of the body's strings opens to with userKey, by item (or folder, or \"vault\") and where it is in it. `attachments` are the files beside the vault's; `backup` is the file with them after it.",
+      "masterKey is Argon2id (version 0x13) of passwordBytes (`password` in Unicode Normalization Form C, as UTF-8) with argon2Salt, the SHA-256 of the 16 salt bytes. stretchedKey is HKDF-Expand-SHA256 of it with info \"enc\" (32 bytes), then \"mac\" (32 bytes). key is userKey as a type 2 string under stretchedKey with keyIv. headerKey (32 bytes) and bodyKey (64 bytes) are HKDF-Expand-SHA256 with the 64-byte userKey as the PRK and each info in `format`. `opens` is what each of the body's strings opens to with userKey, by item (or folder, or \"vault\") and where it is in it. `attachments` are the files beside the vault's; `backup` is the file with them after it.",
     vaultId,
     ...shownKeys(keys),
     ...shownSave(made),
@@ -929,9 +1109,32 @@ const vectors = {
     ...shownKeys(newKeys),
     save5: { ...shownSave(save5), opens: changed.opens },
   },
+  password: {
+    about:
+      "A vault whose master password is typed three ways, each of which opens it. passwordBytes (what Argon2id takes) is every form in NFC. The forms are given as bytes and code points, since an editor may show them, or change them, as one. masterKeyWithoutNfc is what each gives as typed, with the same salt and settings: sameWithoutNfc is false where that's another key, so a reader that doesn't normalize can't open the vault with that form. None of `others` opens it: NFC is all that's done to a password.",
+    vaultId: nfcId,
+    ...shownKeys(nfcKeys),
+    save1: { ...shownSave(nfcSave), opens: nfcBody.opens },
+    typed: typedForms,
+    others: otherPasswords,
+    setting: {
+      about:
+        "What's answered when someone sets a master password, from its bytes and before its strength: notText (not UTF-8, or U+0000 or U+FFFD in it), then unassigned (a code point with no character in the app's Unicode version, noncharacters included), then tooShort (under 12 code points in NFC, `counted`), else ok.",
+      fewest: 12,
+      cases: setting,
+    },
+    unicode17: {
+      about:
+        "The least Unicode version an app that opens version 1 has is 17.0. There, U+1ACF is a mark that NFC moves after U+0323, so this is U+1EA1 U+1ACF. To Unicode 15's NFC, U+1ACF isn't assigned yet, and the text stays as it was typed: a password set there would no longer open once the app had 17.0, which is why one with an unassigned code point is never set.",
+      codePoints: codePoints("a\u1acf\u0323"),
+      utf8: b64(utf8("a\u1acf\u0323")),
+      nfcUtf8: b64(utf8("\u1ea1\u1acf")),
+      unicode15Utf8: b64(utf8("a\u1acf\u0323")),
+    },
+  },
   pin: {
     about:
-      "The PIN of `saves`' vault: pin-unlock-v1.json's construction unchanged, with `server` always \"local\", `userId` the vault's id, and `account` the id this device made for its folder. madeFor is the SHA-256 of the header's `key` as text. asAnAccounts is the same PIN's wrapping key for an account with that id on a server: another key, which doesn't open `wrapped`.",
+      "The PIN of `saves`' vault: pin-unlock-v1.json's construction unchanged (the PIN as typed, never normalized), with `server` always \"local\", `userId` the vault's id, and `account` the id this device made for its folder. madeFor is the SHA-256 of the header's `key` as text. asAnAccounts is the same PIN's wrapping key for an account with that id on a server: another key, which doesn't open `wrapped`.",
     pin,
     salt: b64(pinSalt),
     ...pinFloor,
@@ -956,6 +1159,15 @@ const vectors = {
     item: movedIn,
     opens: account.opens[ids.login],
   },
+  largestNumbers: {
+    about:
+      "Each of the header's numbers but bodyLength (whose body would be 64 MiB) as large as it may be, under a right checksum and MAC, over save 4's body, which opens with `saves`' user key (nothing is derived: the key isn't made at these settings). They're read as exactly these. With `saved` as large as it may be, the vault opens and can't be saved: a save is refused and the file stays as it is, and the count never wraps or starts again. filesLength is 2^31, more than 32 signed bits hold.",
+    saved: MOST,
+    ...kdfMost,
+    filesLength: mostFiles,
+    header: edgeHeader,
+    file: b64(fileOf(edgeHeader, body4, smallKeys.headerKey)),
+  },
   laterVersion: {
     about:
       "A file version 1 opens (`saves`' keys), with what version 1 doesn't know in it: the body's laterPart, the item's laterFlag, its login's laterValue, and an item of kind 99. Editing an item keeps all of it. The attachment's id isn't 32 lowercase hex digits, so it's listed as one that can't be opened and never becomes part of a path.",
@@ -969,6 +1181,9 @@ const vectors = {
     about:
       "Each `file` must be refused, with `because`, opened with `password` where it has one and `saves`' password otherwise; one with alsoWithUserKey is also opened with `saves`' user key, as a PIN or biometrics would, and refused with that. `because` is notAVault (it doesn't start as one), newerApp, notWhole (shorter than it says), damaged (said before the password where it can be), tooLarge (before it's read), weakKdf (before anything is derived), wrongPassword, or changed (the key opened, and the header's MAC isn't this vault's).",
     cases: refused,
+    headersAbout:
+      "Each of these must be refused the same way, with `saves`' password, and `saves`' user key. `header` is save 4's with `field` as `number`, so it's under a right checksum and MAC: the file is the signature, the version, this header's length, the header, its checksum, its MAC under `saves.headerKey`, and save 4's body. A number is digits only, 0 or with no leading zero, and at most 9007199254740991 (2^53 - 1): anything else is damaged. Then its own range.",
+    headers,
     cutAbout:
       "`saves.save4.file` cut to each of these lengths is refused before a password is asked for: notAVault when it's shorter than the signature, else notWhole.",
     cutAt,

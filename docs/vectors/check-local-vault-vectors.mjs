@@ -42,6 +42,9 @@ const expand = (prk, info, length) => {
   return Buffer.concat([first, second]).subarray(0, length);
 };
 
+/** A master password's bytes: what was typed in NFC, as UTF-8, and nothing else changed. */
+const passwordBytes = (typed) => utf8(typed.normalize("NFC"));
+
 // The same three things, twice: with Node's crypto, and with upstream's.
 const openWithNode = (key, iv, mac, data) => {
   if (!hmac(key.subarray(32), Buffer.concat([iv, data])).equals(mac)) {
@@ -54,7 +57,7 @@ const node = {
   name: "Node's crypto",
   masterKey: (password, salt, h) =>
     argon2Sync("argon2id", {
-      message: utf8(password),
+      message: password,
       nonce: sha256(salt),
       memory: h.kdfMemory * 1024,
       passes: h.kdfIterations,
@@ -89,7 +92,7 @@ const upstream = () => {
     // Upstream takes Argon2id's salt as its SHA-256 itself.
     masterKey: (password, salt, h) =>
       Buffer.from(
-        PureCrypto.derive_kdf_material(u8(utf8(password)), u8(salt), {
+        PureCrypto.derive_kdf_material(u8(password), u8(salt), {
           argon2id: { iterations: h.kdfIterations, memory: h.kdfMemory, parallelism: h.kdfParallelism },
         }),
       ),
@@ -100,7 +103,7 @@ const upstream = () => {
   };
 };
 
-const { limits, kdfFloor, kdfMost, headerKeyInfo, bodyKeyInfo } = v.format;
+const { limits, headerKeyInfo, bodyKeyInfo } = v.format;
 const FIELDS = [
   "vaultId",
   "saved",
@@ -114,11 +117,17 @@ const FIELDS = [
   "bodySha256",
   "filesLength",
 ];
+const NUMBERS = Object.keys(v.format.headerNumbers).filter((name) => name !== "about");
 class Refused extends Error {}
 const refuse = (because) => {
   throw new Refused(because);
 };
-const whole = (n, least, most) => Number.isSafeInteger(n) && n >= least && n <= most;
+const within = (n, [least, most]) => n >= least && n <= most;
+/** Whether a number is written the one way it may be: digits only, no leading zero, at most 2^53 - 1. */
+const isPlain = (text) => /^(0|[1-9][0-9]*)$/.test(text) && BigInt(text) <= BigInt(limits.number);
+// A name and its value as written, in a JSON object with nothing nested.
+const STRING = String.raw`"(?:[^"\\]|\\.)*"`;
+const PAIR = new RegExp(String.raw`(${STRING})\s*:\s*(${STRING}|[^\s,}]+)`, "g");
 const isBase64 = (text, length) =>
   typeof text === "string" && from64(text).length === length && b64(from64(text)) === text;
 
@@ -133,21 +142,23 @@ function readHeader(text) {
   if (h == null || typeof h !== "object" || Array.isArray(h)) {
     refuse("damaged");
   }
-  // No value holds a quote and a colon together, so this finds every name.
-  const names = [...text.matchAll(/"([A-Za-z0-9]+)":/g)].map((m) => m[1]);
+  // As written: once read, 4.0, 4e0, and 4 are the same number, and a field
+  // given twice is there once.
+  const written = [...text.matchAll(PAIR)].map(([, name, value]) => [JSON.parse(name), value]);
+  const names = written.map(([name]) => name);
   if (Object.keys(h).some((name) => !FIELDS.includes(name))) {
     refuse("newerApp");
   }
   if (new Set(names).size !== names.length || FIELDS.some((name) => !(name in h))) {
     refuse("damaged");
   }
-  for (const name of ["kdfIterations", "kdfMemory", "kdfParallelism"]) {
-    if (h.kdf !== kdfFloor.kdf || !whole(h[name], kdfFloor[name], kdfMost[name])) {
+  if (written.some(([name, value]) => NUMBERS.includes(name) && !isPlain(value))) {
+    refuse("damaged");
+  }
+  for (const name of ["kdf", "kdfIterations", "kdfMemory", "kdfParallelism"]) {
+    if (!within(h[name], v.format.headerNumbers[name])) {
       refuse("weakKdf");
     }
-  }
-  if (!whole(h.bodyLength, 0, Number.MAX_SAFE_INTEGER) || !whole(h.filesLength, 0, Number.MAX_SAFE_INTEGER)) {
-    refuse("damaged");
   }
   if (h.bodyLength > limits.bodyBytes || h.filesLength > limits.filesBytes) {
     refuse("tooLarge");
@@ -155,7 +166,7 @@ function readHeader(text) {
   const wrapped = typeof h.key === "string" ? /^2\.([^|]+)\|([^|]+)\|([^|]+)$/.exec(h.key) : null;
   if (
     !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(h.vaultId) ||
-    !whole(h.saved, 1, Number.MAX_SAFE_INTEGER) ||
+    !within(h.saved, v.format.headerNumbers.saved) ||
     !isBase64(h.salt, 16) ||
     !isBase64(h.bodySha256, 32) ||
     !wrapped ||
@@ -173,7 +184,7 @@ function readHeader(text) {
 }
 
 /** Opens a vault's file, checking what DESIGN.md says in its order. */
-function open(crypto, file, { password, userKey: given }) {
+function open(crypto, file, { password, bytes, userKey: given }) {
   const signature = from64(v.format.signature);
   if (!file.subarray(0, 8).equals(signature)) {
     refuse("notAVault");
@@ -189,6 +200,9 @@ function open(crypto, file, { password, userKey: given }) {
     refuse("newerApp");
   }
   const headerLength = file.readUInt32BE(12);
+  if (headerLength === 0) {
+    refuse("damaged");
+  }
   if (headerLength > limits.headerBytes) {
     refuse("tooLarge");
   }
@@ -214,7 +228,7 @@ function open(crypto, file, { password, userKey: given }) {
   }
   let userKey = given;
   if (!userKey) {
-    const masterKey = crypto.masterKey(password, from64(h.salt), h);
+    const masterKey = crypto.masterKey(bytes ?? passwordBytes(password), from64(h.salt), h);
     const stretched = Buffer.concat([expand(masterKey, "enc", 32), expand(masterKey, "mac", 32)]);
     try {
       userKey = crypto.openKey(h.key, stretched);
@@ -295,7 +309,8 @@ function bodyOpensTo(crypto, opened, opens, what) {
 function keysAre(crypto, keys, made, what) {
   const salt = from64(keys.salt);
   check(sha256(salt).equals(from64(keys.argon2Salt)), `${what}: Argon2id's salt is the salt's SHA-256`);
-  const masterKey = crypto.masterKey(keys.password, salt, keys);
+  check(b64(passwordBytes(keys.password)) === keys.passwordBytes, `${what}: the password's bytes`);
+  const masterKey = crypto.masterKey(passwordBytes(keys.password), salt, keys);
   check(b64(masterKey) === keys.masterKey, `${what}: the master key`);
   const stretched = Buffer.concat([expand(masterKey, "enc", 32), expand(masterKey, "mac", 32)]);
   check(b64(stretched) === keys.stretchedKey, `${what}: the stretched key`);
@@ -319,6 +334,36 @@ function keysAre(crypto, keys, made, what) {
   return opened;
 }
 
+/** What's answered when someone sets a master password, from what they typed, before its strength. */
+function setting(typed) {
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(typed);
+  } catch {
+    return { answer: "notText" };
+  }
+  if (/[\0\ufffd]/.test(text)) {
+    return { answer: "notText" };
+  }
+  if (/\p{Cn}/u.test(text)) {
+    return { answer: "unassigned" };
+  }
+  const counted = [...text.normalize("NFC")].length;
+  return { answer: counted < v.password.setting.fewest ? "tooShort" : "ok", counted };
+}
+
+/** The file of one of `refused.headers`: its header under a right checksum and MAC, over save 4's body. */
+function fileWithHeader(text) {
+  const whole = from64(v.saves.save4.file);
+  const body = whole.subarray(16 + Buffer.byteLength(v.saves.save4.header) + 64);
+  const head = Buffer.alloc(16);
+  from64(v.format.signature).copy(head);
+  head.writeUInt32BE(v.format.version, 8);
+  head.writeUInt32BE(Buffer.byteLength(text), 12);
+  const signed = Buffer.concat([head, utf8(text)]);
+  return Buffer.concat([signed, sha256(signed), hmac(from64(v.saves.headerKey), signed), body]);
+}
+
 function everything(crypto) {
   using = crypto.name;
 
@@ -340,6 +385,11 @@ function everything(crypto) {
     JSON.stringify(vault.body.files) ===
       JSON.stringify(v.vault.attachments.map((a) => ({ id: a.id, length: from64(a.encrypted).length }))),
     "vault: the body lists each attachment's file and its length",
+  );
+  check(
+    vault.body.files.every(({ length }) => length >= 65 && length % 16 === 1) &&
+      vault.body.files.reduce((sum, { length }) => sum + length, 0) === vault.header.filesLength,
+    "vault: the attachments' lengths add up to the header's",
   );
   const readFiles = (after) => {
     let at = 0;
@@ -422,6 +472,69 @@ function everything(crypto) {
     }
     check(!opened, "new password: the old user key opens none of its values");
   }
+
+  // A master password typed in different ways that look the same.
+  const n = v.password;
+  const typedVault = keysAre(crypto, n, n.save1, "a password in NFC");
+  bodyOpensTo(crypto, typedVault, n.save1.opens, "a password in NFC");
+  const nfcFile = from64(n.save1.file);
+  for (const form of n.typed) {
+    const typed = from64(form.utf8);
+    const text = typed.toString("utf8");
+    check(
+      [...text].map((c) => c.codePointAt(0).toString(16).padStart(4, "0")).join(" ") === form.codePoints,
+      `password, ${form.name}: its code points`,
+    );
+    check(b64(passwordBytes(text)) === n.passwordBytes, `password, ${form.name}: the same bytes in NFC`);
+    check(reasonFor(crypto, nfcFile, { password: text }) === "opened", `password, ${form.name}: opens the vault`);
+    const asTyped = b64(crypto.masterKey(typed, from64(n.salt), n));
+    check(asTyped === form.masterKeyWithoutNfc, `password, ${form.name}: its master key without NFC`);
+    check((asTyped === n.masterKey) === form.sameWithoutNfc, `password, ${form.name}: whether that's the same key`);
+    check(
+      reasonFor(crypto, nfcFile, { bytes: typed }) === (form.sameWithoutNfc ? "opened" : "wrongPassword"),
+      `password, ${form.name}: without NFC, it ${form.sameWithoutNfc ? "opens" : "doesn't open"} the vault`,
+    );
+  }
+  check(
+    n.typed.some((form) => form.sameWithoutNfc) && n.typed.some((form) => !form.sameWithoutNfc),
+    "password: a form that's NFC already, and one that isn't",
+  );
+  check(
+    new Set(n.typed.map((form) => form.utf8)).size === n.typed.length,
+    "password: each form is other bytes",
+  );
+  for (const other of n.others) {
+    const text = from64(other.utf8).toString("utf8");
+    check(reasonFor(crypto, nfcFile, { password: text }) === "wrongPassword", `password, ${other.name}: refused`);
+  }
+  for (const c of n.setting.cases) {
+    const { answer, counted } = setting(from64(c.utf8));
+    check(
+      answer === c.answer && counted === c.counted,
+      `setting a password, ${c.about} (it was: ${answer}, ${counted})`,
+    );
+  }
+  // Only a Node with Unicode 17.0 or later can say this one.
+  if (Number.parseFloat(process.versions.unicode) >= 17) {
+    check(
+      b64(passwordBytes(from64(n.unicode17.utf8).toString("utf8"))) === n.unicode17.nfcUtf8,
+      "a mark from Unicode 17.0 is put in order",
+    );
+    check(n.unicode17.nfcUtf8 !== n.unicode17.unicode15Utf8, "and Unicode 15's NFC is other bytes");
+  } else {
+    console.log(`not checked: a mark from Unicode 17.0 (this Node has Unicode ${process.versions.unicode})`);
+  }
+
+  // Each number in the header as large as it may be.
+  const most = v.largestNumbers;
+  check(from64(most.file).equals(fileWithHeader(most.header)), "the largest numbers: the file");
+  const largest = open(crypto, from64(most.file), { userKey: from64(v.saves.userKey) });
+  check(
+    ["saved", "kdf", "kdfIterations", "kdfMemory", "kdfParallelism", "filesLength"].every(
+      (name) => largest.header[name] === most[name] && most[name] === v.format.headerNumbers[name][1],
+    ) && most.header.includes('"saved":9007199254740991,'),
+    "the largest numbers: read as exactly what they are",
+  );
 
   // A later version's file that this one opens.
   const later = open(crypto, from64(v.laterVersion.file), { password: v.saves.password });
@@ -526,6 +639,23 @@ function everything(crypto) {
       check(withKey === c.alsoWithUserKey, `${c.name}: with the user key, ${c.alsoWithUserKey} (it was: ${withKey})`);
     }
   }
+  for (const c of v.refused.headers) {
+    const written = new RegExp(`"${c.field}":([^,}]+)`).exec(c.header)?.[1];
+    check(written === c.number, `${c.field} as ${c.number}: in the header as written`);
+    const changed = fileWithHeader(c.header);
+    const reason = reasonFor(crypto, changed, { password: v.saves.password });
+    check(reason === c.because, `${c.field} as ${c.number}: refused as ${c.because} (it was: ${reason})`);
+    const withKey = reasonFor(crypto, changed, { userKey: from64(v.saves.userKey) });
+    check(withKey === c.because, `${c.field} as ${c.number}: with the user key too (it was: ${withKey})`);
+  }
+  check(
+    NUMBERS.every((name) => v.refused.headers.some((c) => c.field === name)),
+    "every number in the header has cases",
+  );
+  check(
+    b64(fileWithHeader(v.saves.save4.header)) === v.saves.save4.file,
+    "the header cases' file, with save 4's own header, is save 4",
+  );
   const file = from64(v.saves.save4.file);
   for (const at of v.refused.cutAt) {
     const reason = reasonFor(crypto, file.subarray(0, at), { password: v.saves.password });

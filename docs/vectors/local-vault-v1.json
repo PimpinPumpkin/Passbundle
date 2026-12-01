@@ -5,11 +5,43 @@
     "signature": "S0tWQVVMVAA=",
     "version": 1,
     "limits": {
+      "number": 9007199254740991,
       "headerBytes": 4096,
       "bodyBytes": 67108864,
       "filesBytes": 2147483648,
       "items": 50000,
       "itemBytes": 524288
+    },
+    "headerNumbers": {
+      "about": "Each number's least and most. bodyLength is also 1 more than a multiple of 16, which its most here is.",
+      "saved": [
+        1,
+        9007199254740991
+      ],
+      "kdf": [
+        1,
+        1
+      ],
+      "kdfIterations": [
+        3,
+        10
+      ],
+      "kdfMemory": [
+        64,
+        256
+      ],
+      "kdfParallelism": [
+        4,
+        16
+      ],
+      "bodyLength": [
+        65,
+        67108849
+      ],
+      "filesLength": [
+        0,
+        2147483648
+      ]
     },
     "kdfFloor": {
       "kdf": 1,
@@ -33,9 +65,10 @@
     "bodyKeyInfo": "keykeeper local vault body v1"
   },
   "vault": {
-    "about": "masterKey is Argon2id (version 0x13) of `password` (UTF-8, as typed) with argon2Salt, the SHA-256 of the 16 salt bytes. stretchedKey is HKDF-Expand-SHA256 of it with info \"enc\" (32 bytes), then \"mac\" (32 bytes). key is userKey as a type 2 string under stretchedKey with keyIv. headerKey (32 bytes) and bodyKey (64 bytes) are HKDF-Expand-SHA256 with the 64-byte userKey as the PRK and each info in `format`. `opens` is what each of the body's strings opens to with userKey, by item (or folder, or \"vault\") and where it is in it. `attachments` are the files beside the vault's; `backup` is the file with them after it.",
+    "about": "masterKey is Argon2id (version 0x13) of passwordBytes (`password` in Unicode Normalization Form C, as UTF-8) with argon2Salt, the SHA-256 of the 16 salt bytes. stretchedKey is HKDF-Expand-SHA256 of it with info \"enc\" (32 bytes), then \"mac\" (32 bytes). key is userKey as a type 2 string under stretchedKey with keyIv. headerKey (32 bytes) and bodyKey (64 bytes) are HKDF-Expand-SHA256 with the 64-byte userKey as the PRK and each info in `format`. `opens` is what each of the body's strings opens to with userKey, by item (or folder, or \"vault\") and where it is in it. `attachments` are the files beside the vault's; `backup` is the file with them after it.",
     "vaultId": "5b0f6c1e-2a37-4d88-9c41-7e6f0d3b2a19",
     "password": "six plain words, naïve and long",
+    "passwordBytes": "c2l4IHBsYWluIHdvcmRzLCBuYcOvdmUgYW5kIGxvbmc=",
     "salt": "MDEyMzQ1Njc4OTo7PD0+Pw==",
     "argon2Salt": "gWuefCXVWcV2Z1Wzu7NmVK1FHggP+pNpSnk9bu1B9Ao=",
     "kdf": 1,
@@ -213,6 +246,7 @@
     "about": "A small vault saved twice, at the floor's settings. The same keys, with a new IV for everything that's encrypted again: between save 3 and save 4 the first login's password changed and the old one went in its history.",
     "vaultId": "0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968",
     "password": "correct horse battery staple 1",
+    "passwordBytes": "Y29ycmVjdCBob3JzZSBiYXR0ZXJ5IHN0YXBsZSAx",
     "salt": "cHFyc3R1dnd4eXp7fH1+fw==",
     "argon2Salt": "+9jGsc08FuWiFHHNiOMyJME4vc2FZYb3UsKL7a3Bgf0=",
     "kdf": 1,
@@ -280,6 +314,7 @@
     "about": "`saves`' vault after a new master password: the same vaultId, a new salt, a new user key (so a new header key and body key), and every value encrypted again under it. `opens` is the same as save 4's. The old password, and the old user key, open none of it.",
     "vaultId": "0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968",
     "password": "a different long phrase 2",
+    "passwordBytes": "YSBkaWZmZXJlbnQgbG9uZyBwaHJhc2UgMg==",
     "salt": "sLGys7S1tre4ubq7vL2+vw==",
     "argon2Salt": "n1JSd4PqEYWs1dTc8b+Rtwet0QS2ocRnWYdDJG7XriY=",
     "kdf": 1,
@@ -319,8 +354,188 @@
       }
     }
   },
+  "password": {
+    "about": "A vault whose master password is typed three ways, each of which opens it. passwordBytes (what Argon2id takes) is every form in NFC. The forms are given as bytes and code points, since an editor may show them, or change them, as one. masterKeyWithoutNfc is what each gives as typed, with the same salt and settings: sameWithoutNfc is false where that's another key, so a reader that doesn't normalize can't open the vault with that form. None of `others` opens it: NFC is all that's done to a password.",
+    "vaultId": "c2a9d1b0-5e47-4f36-8a1d-9b0c7e5f2d64",
+    "password": " Ångström café 한글 q̣̇ क़ Ａﬁ ",
+    "passwordBytes": "IMOFbmdzdHLDtm0gY2Fmw6kg7ZWc6riAIHHMo8yHIOCkleCkvCDvvKHvrIEg",
+    "salt": "0NHS09TV1tfY2drb3N3e3w==",
+    "argon2Salt": "fPVt55RZDyTVuD8LqveRUQZGlafhFjjC8CAjPGmhLnE=",
+    "kdf": 1,
+    "kdfIterations": 3,
+    "kdfMemory": 64,
+    "kdfParallelism": 4,
+    "masterKey": "ALJ+tzs+2uIk2RXCmBbi96wqAxBuPZqf2ve8XYxdc5M=",
+    "stretchedKey": "F8BEyWSg8ufwi7SJANekNVjs2SX6+DjvzoHhzqCSfn2a2rGTMjG039XdqzQqHPktpXPwROm7FR1TaCIinLi6+g==",
+    "userKey": "EBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OTw==",
+    "keyIv": "NK09Dh1pPg3o0B4R55tLNw==",
+    "key": "2.NK09Dh1pPg3o0B4R55tLNw==|NKwdIcCyxdGtS5VgVoQWFttKS4ybEvmuJh3iCpzDzULkTyD6HmxkXXtR/ILWRJqyeuVdTV5NxDSr2t/8z+njrhaNvC3PjrswgPj7roN4Q00=|ds+jxwi1repe9/HTpJiUYpSXNoyBb/VGgYC0cIjvuZ4=",
+    "headerKey": "x74TFhT6WUH8uuO9TuOkvY/TRMiuO0fTr6QbGq41P44=",
+    "bodyKey": "CGzBb+7SuuWftBwxrNKVIvgZnSiFc6QvHR5gZ4dogTIUgO9Dq9OzCiJshknHmkzIbLkb/qCSTktXZmGk55M3SQ==",
+    "save1": {
+      "saved": 1,
+      "header": "{\"vaultId\":\"c2a9d1b0-5e47-4f36-8a1d-9b0c7e5f2d64\",\"saved\":1,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"0NHS09TV1tfY2drb3N3e3w==\",\"key\":\"2.NK09Dh1pPg3o0B4R55tLNw==|NKwdIcCyxdGtS5VgVoQWFttKS4ybEvmuJh3iCpzDzULkTyD6HmxkXXtR/ILWRJqyeuVdTV5NxDSr2t/8z+njrhaNvC3PjrswgPj7roN4Q00=|ds+jxwi1repe9/HTpJiUYpSXNoyBb/VGgYC0cIjvuZ4=\",\"bodyLength\":1777,\"bodySha256\":\"P6dC6STO6HtA5HM42L8poL7NMgvlfRhVUzy3hSc2PFQ=\",\"filesLength\":0}",
+      "checksum": "GPYoyDuplMw/55egun6HbxIXMIxJ3lGnEFay3wJzUps=",
+      "headerMac": "IP9Q3BE3nqgzxoZWD3tSd+tAdRcxa1cLfPXyl9pqjvs=",
+      "bodyText": "{\"name\":\"2.U8Bbtj/GcJTgX2TNdXZygQ==|Ky4DSLFSmFUQJqdcaT7GFw==|Jl8HISt2fWRZHhI6cM5EAWsZww1+Rd3MJANbYF/wbCM=\",\"folders\":[],\"ciphers\":[{\"id\":\"20000000-0000-4000-8000-000000000001\",\"organizationId\":null,\"folderId\":null,\"type\":1,\"key\":null,\"favorite\":false,\"reprompt\":0,\"creationDate\":\"2026-11-20T09:00:00.000Z\",\"revisionDate\":\"2026-11-28T18:30:00.000Z\",\"deletedDate\":null,\"archivedDate\":null,\"collectionIds\":[],\"name\":\"2.Ifh9jMmmaxtwTdpzvZzFeg==|FM2M6pqQ/RM+DQChZdninw==|ek4ofFAYU1ZEahXBL2Y7McaFn/nJaW5htj+MECQDozs=\",\"notes\":null,\"fields\":[],\"passwordHistory\":null,\"login\":{\"username\":\"2.FsFXFLP3Vwms8iRvCIKB5w==|8vkEpwJioNjG2dxnsfm8pw==|3OaCUnRw2Ib2vgPGmflWLEeZOJ6DrMCagRRdt94Q4Yo=\",\"password\":\"2.PfoMHLnt0hd1vSV8yzmUuw==|3lcDHwCF+pz9NLZyHf27j+Xm7fgY/0eULUk23W9x8LA=|FGJwuFWyNn0TmAJj09NV78Op0xo5TbderoZtICuQ9NM=\",\"totp\":null,\"uris\":[],\"fido2Credentials\":null,\"passwordRevisionDate\":null,\"autofillOnPageLoad\":null}},{\"id\":\"20000000-0000-4000-8000-000000000002\",\"organizationId\":null,\"folderId\":null,\"type\":1,\"key\":null,\"favorite\":false,\"reprompt\":0,\"creationDate\":\"2026-11-20T09:00:00.000Z\",\"revisionDate\":\"2026-11-28T18:30:00.000Z\",\"deletedDate\":null,\"archivedDate\":null,\"collectionIds\":[],\"name\":\"2.uZRZyAFqcI2cciTqX8aHWA==|J51lvzTy9W7fCGjGYNCcyw==|veL3z+gT+CVoN/ZUKtXwd7F7PcTmXZCQLXt6ckLeHWU=\",\"notes\":null,\"fields\":[],\"passwordHistory\":null,\"login\":{\"username\":\"2.+NQ8X3TVEHks29h1B6AF8Q==|xtrrrbWTucqqd2WgIj2uYA==|cQwn7WyWwxNQJxBUWV8PfmMNr7rFe3JgN19jnoxy/Ro=\",\"password\":\"2.1DAMPGCaFpC0yLBIExmINg==|VvJoWRQF0lIt8QWt9F0te6qcxdzY/HlvF3RyabCnoAQ=|60bJoZqRiQP1YJtQO8TBRJY1OklLKZ/xX1J05+TGoi8=\",\"totp\":null,\"uris\":[],\"fido2Credentials\":null,\"passwordRevisionDate\":null,\"autofillOnPageLoad\":null}}],\"removed\":[],\"files\":[]}",
+      "bodyIv": "k8wJEiBXMc1Prb0cMixYUQ==",
+      "file": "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",
+      "opens": {
+        "vault": {
+          "name": "On this device"
+        },
+        "20000000-0000-4000-8000-000000000001": {
+          "login.username": "ana",
+          "login.password": "not-a-real-password-9",
+          "name": "Bank"
+        },
+        "20000000-0000-4000-8000-000000000002": {
+          "login.username": "ana",
+          "login.password": "not-a-real-password-5",
+          "name": "Forum"
+        }
+      }
+    },
+    "typed": [
+      {
+        "name": "composed",
+        "about": "Already in NFC: the only form that opens it with or without normalizing.",
+        "codePoints": "0020 00c5 006e 0067 0073 0074 0072 00f6 006d 0020 0063 0061 0066 00e9 0020 d55c ae00 0020 0071 0323 0307 0020 0915 093c 0020 ff21 fb01 0020",
+        "utf8": "IMOFbmdzdHLDtm0gY2Fmw6kg7ZWc6riAIHHMo8yHIOCkleCkvCDvvKHvrIEg",
+        "masterKeyWithoutNfc": "ALJ+tzs+2uIk2RXCmBbi96wqAxBuPZqf2ve8XYxdc5M=",
+        "sameWithoutNfc": true
+      },
+      {
+        "name": "decomposed",
+        "about": "Each accent after its letter, and each Hangul syllable as its parts.",
+        "codePoints": "0020 0041 030a 006e 0067 0073 0074 0072 006f 0308 006d 0020 0063 0061 0066 0065 0301 0020 1112 1161 11ab 1100 1173 11af 0020 0071 0323 0307 0020 0915 093c 0020 ff21 fb01 0020",
+        "utf8": "IEHMim5nc3Ryb8yIbSBjYWZlzIEg4YSS4YWh4Yar4YSA4YWz4YavIHHMo8yHIOCkleCkvCDvvKHvrIEg",
+        "masterKeyWithoutNfc": "l34qw10sgzJoLX5bL/ZYP752gPeJgNNGkimdcPuLd/A=",
+        "sameWithoutNfc": false
+      },
+      {
+        "name": "mixed",
+        "about": "Some of each, the angstrom sign (U+212B) for the letter, two marks in the other order, and a Devanagari letter that NFC takes apart (U+0958).",
+        "codePoints": "0020 212b 006e 0067 0073 0074 0072 00f6 006d 0020 0063 0061 0066 0065 0301 0020 1112 1161 11ab ae00 0020 0071 0307 0323 0020 0958 0020 ff21 fb01 0020",
+        "utf8": "IOKEq25nc3Ryw7ZtIGNhZmXMgSDhhJLhhaHhhqvquIAgccyHzKMg4KWYIO+8oe+sgSA=",
+        "masterKeyWithoutNfc": "1vVwhmB8XvTNmsZJfcN4fqKRN2DG9TbvqQ4vzDdaxOw=",
+        "sameWithoutNfc": false
+      }
+    ],
+    "others": [
+      {
+        "name": "trimmed",
+        "about": "Without the space at each end.",
+        "codePoints": "00c5 006e 0067 0073 0074 0072 00f6 006d 0020 0063 0061 0066 00e9 0020 d55c ae00 0020 0071 0323 0307 0020 0915 093c 0020 ff21 fb01",
+        "utf8": "w4VuZ3N0csO2bSBjYWbDqSDtlZzquIAgccyjzIcg4KSV4KS8IO+8oe+sgQ=="
+      },
+      {
+        "name": "lowerCase",
+        "about": "In lower case.",
+        "codePoints": "0020 00e5 006e 0067 0073 0074 0072 00f6 006d 0020 0063 0061 0066 00e9 0020 d55c ae00 0020 0071 0323 0307 0020 0915 093c 0020 ff41 fb01 0020",
+        "utf8": "IMOlbmdzdHLDtm0gY2Fmw6kg7ZWc6riAIHHMo8yHIOCkleCkvCDvvYHvrIEg"
+      },
+      {
+        "name": "nfkc",
+        "about": "In NFKC, which makes the full-width letter and the ligature plain ones.",
+        "codePoints": "0020 00c5 006e 0067 0073 0074 0072 00f6 006d 0020 0063 0061 0066 00e9 0020 d55c ae00 0020 0071 0323 0307 0020 0915 093c 0020 0041 0066 0069 0020",
+        "utf8": "IMOFbmdzdHLDtm0gY2Fmw6kg7ZWc6riAIHHMo8yHIOCkleCkvCBBZmkg"
+      },
+      {
+        "name": "withoutAccents",
+        "about": "Without its accents.",
+        "codePoints": "0020 0041 006e 0067 0073 0074 0072 006f 006d 0020 0063 0061 0066 0065 0020 1112 1161 11ab 1100 1173 11af 0020 0071 0020 0915 093c 0020 ff21 fb01 0020",
+        "utf8": "IEFuZ3N0cm9tIGNhZmUg4YSS4YWh4Yar4YSA4YWz4YavIHEg4KSV4KS8IO+8oe+sgSA="
+      }
+    ],
+    "setting": {
+      "about": "What's answered when someone sets a master password, from its bytes and before its strength: notText (not UTF-8, or U+0000 or U+FFFD in it), then unassigned (a code point with no character in the app's Unicode version, noncharacters included), then tooShort (under 12 code points in NFC, `counted`), else ok.",
+      "fewest": 12,
+      "cases": [
+        {
+          "answer": "ok",
+          "about": "12 characters.",
+          "utf8": "Y2Fmw6kgYXUgbGFpdA==",
+          "counted": 12
+        },
+        {
+          "answer": "ok",
+          "about": "The same 12, decomposed: 13 code points as typed, and 12 in NFC.",
+          "utf8": "Y2FmZcyBIGF1IGxhaXQ=",
+          "counted": 12
+        },
+        {
+          "answer": "tooShort",
+          "about": "12 code points as typed, and 11 in NFC: the count is after NFC.",
+          "utf8": "Y2FmZcyBIGF1IGxhaQ==",
+          "counted": 11
+        },
+        {
+          "answer": "tooShort",
+          "about": "6 emoji: 6 code points, though 12 of UTF-16's units and 24 bytes.",
+          "utf8": "8J+UkfCflJHwn5SR8J+UkfCflJHwn5SR",
+          "counted": 6
+        },
+        {
+          "answer": "ok",
+          "about": "2 of what a person sees as one character (a family, joined by U+200D), 14 code points: code points are what's counted.",
+          "utf8": "8J+RqOKAjfCfkanigI3wn5Gn4oCN8J+RpvCfkajigI3wn5Gp4oCN8J+Rp+KAjfCfkaY=",
+          "counted": 14
+        },
+        {
+          "answer": "ok",
+          "about": "12 spaces: nothing is trimmed (and it isn't strong).",
+          "utf8": "ICAgICAgICAgICAg",
+          "counted": 12
+        },
+        {
+          "answer": "ok",
+          "about": "A private-use character, which is assigned and never changes.",
+          "utf8": "cHJpdmF0ZSB1c2Ug7oCA",
+          "counted": 13
+        },
+        {
+          "answer": "unassigned",
+          "about": "U+40000, in a plane with nothing assigned: a later Unicode could give it properties that change its NFC.",
+          "utf8": "dW5hc3NpZ25lZCDxgICA"
+        },
+        {
+          "answer": "unassigned",
+          "about": "U+FDD0, a noncharacter: never assigned.",
+          "utf8": "bm9uY2hhcmFjdGVyIO+3kA=="
+        },
+        {
+          "answer": "notText",
+          "about": "U+0000, where a C string would end.",
+          "utf8": "YSB6ZXJvIGJ5dGUgACBpbiBpdA=="
+        },
+        {
+          "answer": "notText",
+          "about": "U+FFFD, which broken text becomes, whatever it was.",
+          "utf8": "cmVwbGFjZWQg77+9IGhlcmU="
+        },
+        {
+          "answer": "notText",
+          "about": "Bytes that aren't UTF-8 (half a surrogate pair): refused, never replaced.",
+          "utf8": "aGFsZiBhIHBhaXIg7aC9"
+        },
+        {
+          "answer": "notText",
+          "about": "Bytes that aren't UTF-8 (cut in the middle of a letter).",
+          "utf8": "Y3V0IHNob3J0IGNhZsM="
+        }
+      ]
+    },
+    "unicode17": {
+      "about": "The least Unicode version an app that opens version 1 has is 17.0. There, U+1ACF is a mark that NFC moves after U+0323, so this is U+1EA1 U+1ACF. To Unicode 15's NFC, U+1ACF isn't assigned yet, and the text stays as it was typed: a password set there would no longer open once the app had 17.0, which is why one with an unassigned code point is never set.",
+      "codePoints": "0061 1acf 0323",
+      "utf8": "YeGrj8yj",
+      "nfcUtf8": "4bqh4auP",
+      "unicode15Utf8": "YeGrj8yj"
+    }
+  },
   "pin": {
-    "about": "The PIN of `saves`' vault: pin-unlock-v1.json's construction unchanged, with `server` always \"local\", `userId` the vault's id, and `account` the id this device made for its folder. madeFor is the SHA-256 of the header's `key` as text. asAnAccounts is the same PIN's wrapping key for an account with that id on a server: another key, which doesn't open `wrapped`.",
+    "about": "The PIN of `saves`' vault: pin-unlock-v1.json's construction unchanged (the PIN as typed, never normalized), with `server` always \"local\", `userId` the vault's id, and `account` the id this device made for its folder. madeFor is the SHA-256 of the header's `key` as text. asAnAccounts is the same PIN's wrapping key for an account with that id on a server: another key, which doesn't open `wrapped`.",
     "pin": "2580",
     "salt": "UFFSU1RVVldYWVpbXF1eXw==",
     "memoryMib": 64,
@@ -477,6 +692,17 @@
       "passwordHistory.0.password": "not-a-real-password-0"
     }
   },
+  "largestNumbers": {
+    "about": "Each of the header's numbers but bodyLength (whose body would be 64 MiB) as large as it may be, under a right checksum and MAC, over save 4's body, which opens with `saves`' user key (nothing is derived: the key isn't made at these settings). They're read as exactly these. With `saved` as large as it may be, the vault opens and can't be saved: a save is refused and the file stays as it is, and the count never wraps or starts again. filesLength is 2^31, more than 32 signed bits hold.",
+    "saved": 9007199254740991,
+    "kdf": 1,
+    "kdfIterations": 10,
+    "kdfMemory": 256,
+    "kdfParallelism": 16,
+    "filesLength": 2147483648,
+    "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":9007199254740991,\"kdf\":1,\"kdfIterations\":10,\"kdfMemory\":256,\"kdfParallelism\":16,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":2147483648}",
+    "file": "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"
+  },
   "laterVersion": {
     "about": "A file version 1 opens (`saves`' keys), with what version 1 doesn't know in it: the body's laterPart, the item's laterFlag, its login's laterValue, and an item of kind 99. Editing an item keeps all of it. The attachment's id isn't 32 lowercase hex digits, so it's listed as one that can't be opened and never becomes part of a path.",
     "saved": 6,
@@ -600,11 +826,11 @@
         "about": "Settings outside what version 1 uses, under a right header MAC: refused before anything is derived, or any memory taken.",
         "kdf": {
           "kdf": 0,
-          "kdfIterations": 2000000,
-          "kdfMemory": null,
-          "kdfParallelism": null
+          "kdfIterations": 3,
+          "kdfMemory": 64,
+          "kdfParallelism": 4
         },
-        "file": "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"
+        "file": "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"
       },
       {
         "name": "kdfLowered",
@@ -713,6 +939,24 @@
         "file": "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"
       },
       {
+        "name": "versionLargest",
+        "because": "newerApp",
+        "about": "The largest version 4 bytes hold: -1 to a reader that takes them as signed.",
+        "file": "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"
+      },
+      {
+        "name": "headerEmpty",
+        "because": "damaged",
+        "about": "A header 0 bytes long, with its checksum and MAC right.",
+        "file": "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"
+      },
+      {
+        "name": "headerLongest",
+        "because": "tooLarge",
+        "about": "The longest header 4 bytes can say: -1 to a reader that takes them as signed, which is under every limit.",
+        "file": "S0tWQVVMVAAAAAAB/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      },
+      {
         "name": "anotherSignature",
         "because": "notAVault",
         "about": "It doesn't start as a vault does.",
@@ -765,6 +1009,646 @@
         "because": "damaged",
         "about": "The key as a type 0 string, which has no MAC.",
         "file": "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"
+      }
+    ],
+    "headersAbout": "Each of these must be refused the same way, with `saves`' password, and `saves`' user key. `header` is save 4's with `field` as `number`, so it's under a right checksum and MAC: the file is the signature, the version, this header's length, the header, its checksum, its MAC under `saves.headerKey`, and save 4's body. A number is digits only, 0 or with no leading zero, and at most 9007199254740991 (2^53 - 1): anything else is damaged. Then its own range.",
+    "headers": [
+      {
+        "field": "saved",
+        "number": "4.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4.0,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "4e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4e0,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "4E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4E+0,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "-4",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":-4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "+4",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":+4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "04",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":04,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "\"4\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":\"4\",\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":null,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":9007199254740991.4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":9007199254740992,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":9007199254740993,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "saved",
+        "number": "18446744073709551620",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":18446744073709551620,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "1.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1.0,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "1e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1e0,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "1E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1E+0,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "-1",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":-1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "+1",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":+1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "01",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":01,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "\"1\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":\"1\",\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":null,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":9007199254740991.4,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":9007199254740992,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":9007199254740993,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "18446744073709551617",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":18446744073709551617,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "3.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3.0,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "3e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3e0,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "3E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3E+0,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "-3",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":-3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "+3",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":+3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "03",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":03,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "\"3\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":\"3\",\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":null,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":9007199254740991.4,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":9007199254740992,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":9007199254740993,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "18446744073709551619",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":18446744073709551619,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "64.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64.0,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "64e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64e0,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "64E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64E+0,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "-64",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":-64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "+64",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":+64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "064",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":064,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "\"64\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":\"64\",\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":null,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":9007199254740991.4,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":9007199254740992,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":9007199254740993,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "18446744073709551680",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":18446744073709551680,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "4.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4.0,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "4e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4e0,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "4E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4E+0,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "-4",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":-4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "+4",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":+4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "04",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":04,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "\"4\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":\"4\",\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":null,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":9007199254740991.4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":9007199254740992,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":9007199254740993,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "18446744073709551620",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":18446744073709551620,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "1937.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937.0,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "1937e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937e0,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "1937E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937E+0,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "-1937",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":-1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "+1937",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":+1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "01937",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":01937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "\"1937\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":\"1937\",\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":null,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":9007199254740991.4,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":9007199254740992,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":9007199254740993,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "18446744073709553553",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":18446744073709553553,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "0.0",
+        "because": "damaged",
+        "about": "A fraction, though it's a whole number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0.0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "0e0",
+        "because": "damaged",
+        "about": "An exponent, though it's the same number.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0e0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "0E+0",
+        "because": "damaged",
+        "about": "An exponent, the other way.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0E+0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "-0",
+        "because": "damaged",
+        "about": "A minus sign (-0 is 0 to many readers).",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":-0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "+0",
+        "because": "damaged",
+        "about": "A plus sign.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":+0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "00",
+        "because": "damaged",
+        "about": "A leading zero.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":00}"
+      },
+      {
+        "field": "filesLength",
+        "number": "\"0\"",
+        "because": "damaged",
+        "about": "A string.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":\"0\"}"
+      },
+      {
+        "field": "filesLength",
+        "number": "null",
+        "because": "damaged",
+        "about": "Nothing.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":null}"
+      },
+      {
+        "field": "filesLength",
+        "number": "9007199254740991.4",
+        "because": "damaged",
+        "about": "A fraction that floating point rounds to 2^53 - 1.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":9007199254740991.4}"
+      },
+      {
+        "field": "filesLength",
+        "number": "9007199254740992",
+        "because": "damaged",
+        "about": "2^53: one over the most any number may be.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":9007199254740992}"
+      },
+      {
+        "field": "filesLength",
+        "number": "9007199254740993",
+        "because": "damaged",
+        "about": "2^53 + 1, which floating point reads as 2^53.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":9007199254740993}"
+      },
+      {
+        "field": "filesLength",
+        "number": "18446744073709551616",
+        "because": "damaged",
+        "about": "The right number and 2^64: the right one to a reader that drops what's over 64 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":18446744073709551616}"
+      },
+      {
+        "field": "saved",
+        "number": "0",
+        "because": "damaged",
+        "about": "Never saved.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":0,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdf",
+        "number": "4294967297",
+        "because": "weakKdf",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":4294967297,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfIterations",
+        "number": "4294967299",
+        "because": "weakKdf",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":4294967299,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfMemory",
+        "number": "4294967360",
+        "because": "weakKdf",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":4294967360,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "kdfParallelism",
+        "number": "4294967300",
+        "because": "weakKdf",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4294967300,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "bodyLength",
+        "number": "4294969233",
+        "because": "tooLarge",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":4294969233,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":0}"
+      },
+      {
+        "field": "filesLength",
+        "number": "4294967296",
+        "because": "tooLarge",
+        "about": "The right number and 2^32: the right one to a reader with 32 bits.",
+        "header": "{\"vaultId\":\"0e7d1f52-6b84-4c0a-8f93-1d2c3b4a5968\",\"saved\":4,\"kdf\":1,\"kdfIterations\":3,\"kdfMemory\":64,\"kdfParallelism\":4,\"salt\":\"cHFyc3R1dnd4eXp7fH1+fw==\",\"key\":\"2.3E5qPHrz2VLSBl6pXgc8vg==|+g7eTkgQVIyspAD84eRImmwjBUSykSYP0yVcd1GJCjWSXDT6AdT2obfQADjERgvL24oReJms80mlBHDnsCTJwDUB/uRRjpjroBi2BDMUpZA=|si6rkxjN3tJYYmHXP+i2KXV6caygu69kqS2+XTc/DBU=\",\"bodyLength\":1937,\"bodySha256\":\"qxPQqMs4KgIRgLWJk1knG+x8exk8jRvL1ymiDqrA1ro=\",\"filesLength\":4294967296}"
       }
     ],
     "cutAbout": "`saves.save4.file` cut to each of these lengths is refused before a password is asked for: notAVault when it's shorter than the signature, else notWhole.",
