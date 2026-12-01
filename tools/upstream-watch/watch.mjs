@@ -7,8 +7,9 @@
 // - Vaultwarden shipping a newer web vault than the clients' base
 //   (passbundle-clients' .keykeeper-base). We follow the web vault Vaultwarden
 //   supports, not Bitwarden's newest: the server must understand the clients.
-// - Known vulnerabilities in what we ship (cargo audit for the server and the
-//   desktop agent, npm audit of the clients' production dependencies).
+// - Known vulnerabilities in what we ship (cargo audit for the server, the
+//   desktop agent, and the apps' core, npm audit of the clients' production
+//   dependencies).
 // - Apple's site data (apple/password-manager-resources: sites' password
 //   rules and change-password pages) changed since the commit the clients
 //   take it from.
@@ -216,6 +217,7 @@ async function main() {
   const audits = [
     { name: "Server (cargo audit)", findings: cargoFindings(readJson(args["cargo-server"])) },
     { name: "Desktop agent (cargo audit)", findings: cargoFindings(readJson(args["cargo-agent"])) },
+    { name: "Apps' core (cargo audit)", findings: cargoFindings(readJson(args["cargo-core"])) },
     { name: "Clients (npm audit, production)", npm: true, findings: npmFindings(readJson(args["npm-clients"])) },
   ];
   const accepted = JSON.parse(fs.readFileSync(new URL("./accepted.json", import.meta.url), "utf8"));
