@@ -424,7 +424,11 @@ test.describe("changing the key of a member of an organization that removes the 
   });
 });
 
-/** Everything an app syncs, the revision date, and the synced settings, without the files' links, which change. */
+/**
+ * Everything an app syncs, the revision date, and the synced settings, without the files' links, which change.
+ * Lists come back in no set order (the server's queries have no ORDER BY, and PostgreSQL may pick
+ * another plan between two reads), so lists of things with ids are sorted by id, and lists of ids too.
+ */
 async function everything(api: Api, who: { token: string }) {
   const vault = await ok(api.call(who, "GET", "/api/sync?excludeDomains=true"));
   for (const item of vault.ciphers) {
@@ -433,10 +437,28 @@ async function everything(api: Api, who: { token: string }) {
     }
   }
   return {
-    vault,
+    vault: inIdOrder(vault),
     revision: await ok(api.call(who, "GET", "/api/accounts/revision-date")),
-    settings: await ok(api.call(who, "GET", "/api/keykeeper/settings")),
+    settings: inIdOrder(await ok(api.call(who, "GET", "/api/keykeeper/settings"))),
   };
+}
+
+/** Sorts, at every depth, lists of strings and lists whose entries all have a string id. Other lists keep their order. */
+function inIdOrder(value: any): any {
+  if (Array.isArray(value)) {
+    const each = value.map(inIdOrder);
+    if (each.length > 0 && each.every((v) => typeof v === "string")) {
+      return [...each].sort();
+    }
+    if (each.length > 0 && each.every((v) => v !== null && typeof v === "object" && typeof v.id === "string")) {
+      return [...each].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+    return each;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inIdOrder(v)]));
+  }
+  return value;
 }
 
 /** An item in an import: a login, or with `broken`, one without its login. */
@@ -491,8 +513,8 @@ test("a refused organization import leaves nothing behind, its new shared folder
   const team = await api.collection(owner, orgId);
   const state = async () => ({
     everything: await everything(api, owner),
-    collections: (await ok(api.call(owner, "GET", `/api/organizations/${orgId}/collections`))).data,
-    items: (await ok(api.call(owner, "GET", `/api/ciphers/organization-details?organizationId=${orgId}`))).data,
+    collections: inIdOrder((await ok(api.call(owner, "GET", `/api/organizations/${orgId}/collections`))).data),
+    items: inIdOrder((await ok(api.call(owner, "GET", `/api/ciphers/organization-details?organizationId=${orgId}`))).data),
   });
   const before = await state();
   const path = `/api/ciphers/import-organization?organizationId=${orgId}`;
