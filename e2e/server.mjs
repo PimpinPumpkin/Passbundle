@@ -421,6 +421,16 @@ const child = spawn(paths.serverBin, [], {
           HTTP_REQUEST_BLOCK_REGEX: "haveibeenpwned\\.com",
         }
       : {}),
+    // KK_ATTACHMENT_LIMIT=<KB>, for the tests of an item's files
+    // (tests/api/attachment-uploads.spec.ts): the server's own storage limit
+    // for files, for a person and for an organization, with plans not
+    // enforced, as a server someone runs for themselves may have it.
+    ...(keptData && process.env.KK_ATTACHMENT_LIMIT
+      ? {
+          USER_ATTACHMENT_LIMIT: process.env.KK_ATTACHMENT_LIMIT,
+          ORG_ATTACHMENT_LIMIT: process.env.KK_ATTACHMENT_LIMIT,
+        }
+      : {}),
     ...(likeTestServer
       ? {
           SIGNUPS_ALLOWED: "false",
