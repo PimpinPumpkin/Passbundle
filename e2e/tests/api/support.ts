@@ -40,6 +40,9 @@ export type Account = {
 
 export type Result = { status: number; body: any };
 
+/** A form with a file, as the apps upload an attachment. */
+export type Multipart = Record<string, string | { name: string; mimeType: string; buffer: Buffer }>;
+
 /**
  * A change's body with the caller's master password hash, as the web vault
  * sends it after asking: making a provisioning token, saving single sign-on,
@@ -266,6 +269,16 @@ export class Api {
     const response = await this.request.fetch(path, {
       method,
       data,
+      headers: as ? { Authorization: `Bearer ${as.token}` } : {},
+    });
+    return result(response);
+  }
+
+  /** Sends a form with a file as someone (or no one), and returns the status and parsed body. */
+  async upload(as: { token: string } | null, path: string, multipart: Multipart): Promise<Result> {
+    const response = await this.request.fetch(path, {
+      method: "POST",
+      multipart,
       headers: as ? { Authorization: `Bearer ${as.token}` } : {},
     });
     return result(response);

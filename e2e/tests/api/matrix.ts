@@ -7,12 +7,14 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 
 import { port } from "../../paths.mjs";
 
-import { type Account, Api, type Result } from "./support";
+import { type Account, Api, type Multipart, type Result } from "./support";
 
 export type MatrixRequest = {
   method: "GET" | "POST" | "PUT" | "DELETE";
   path: string;
   data?: unknown;
+  /** A form with a file, sent with POST in place of `data`. */
+  multipart?: Multipart;
   /** Checks the effect after the call, given whether it was allowed. */
   check?: (allowed: boolean) => Promise<void>;
 };
@@ -28,13 +30,17 @@ export type MatrixRow<A extends string, C> = {
   ) => Promise<MatrixRequest>;
 };
 
-/** Refused: not logged in, forbidden, or not found, never a success or a malformed request. */
+/**
+ * Refused: not logged in, forbidden, or not found, never a success or a
+ * malformed request. Upstream refuses a change to an item's files someone
+ * can't edit with "Cipher cannot be deleted by user".
+ */
 export function expectRefused(result: Result, label: string) {
   const message = String(result.body?.message ?? "");
   const refused =
     [401, 403, 404].includes(result.status) ||
     (result.status === 400 &&
-      /permission|not found|not allowed|isn.t allowed|access|only|no rights|not owned|can.t be deleted|can.t be restored/i.test(
+      /permission|not found|not allowed|isn.t allowed|access|only|no rights|not owned|can.t be deleted|cannot be deleted|can.t be restored/i.test(
         message,
       ));
   expect(
@@ -77,12 +83,9 @@ export function permissionMatrix<A extends string, C extends { api: Api }>(
       for (const actor of actors) {
         const allowed = row.allowed.includes(actor);
         const { check, ...req } = await row.request(ctx, actor, callers[actor]);
-        const result = await ctx.api.call(
-          callers[actor],
-          req.method,
-          req.path,
-          req.data,
-        );
+        const result = req.multipart
+          ? await ctx.api.upload(callers[actor], req.path, req.multipart)
+          : await ctx.api.call(callers[actor], req.method, req.path, req.data);
         const label = `${actor} ${req.method} ${req.path}`;
         if (allowed) {
           expect(
