@@ -72,25 +72,33 @@ export async function savePromptReport(context: BrowserContext, page: Page, bar:
     .innerText()
     .then((text) => `The prompt shows: ${text.replace(/\s+/g, " ").trim() || "nothing"}.`)
     .catch(() => "The prompt is gone.");
-  const { waiting, logins } = await context.serviceWorkers()[0].evaluate(async (url) => {
-    const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const main = (self as any).bitwardenMain;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const queue: any[] = main.notificationBackground.notificationQueue ?? [];
-    const userId = await new Promise<string>((resolve) => {
+  // Never throws: a report that failed would hide the failure it was asked to explain.
+  const background = await context
+    .serviceWorkers()[0]
+    ?.evaluate(async (url) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const subscription = main.accountService.activeAccount$.subscribe((account: any) => {
-        resolve(account?.id);
-        queueMicrotask(() => subscription.unsubscribe());
+      const main = (self as any).bitwardenMain;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const queue: any[] = main.notificationBackground.notificationQueue ?? [];
+      const userId = await new Promise<string>((resolve) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const subscription = main.accountService.activeAccount$.subscribe((account: any) => {
+          resolve(account?.id);
+          queueMicrotask(() => subscription.unsubscribe());
+        });
       });
-    });
-    return {
-      waiting: queue.some((n) => n.tab?.id === tab?.id),
-      logins: (await main.cipherService.getAllDecryptedForUrl(url, userId)).length,
-    };
-  }, page.url());
-  return `${shows} Its login ${waiting ? "still waits to be saved" : "no longer waits to be saved"}. The extension has ${logins} login(s) for this site.`;
+      return {
+        waiting: queue.some((n) => n.tab?.id === tab?.id),
+        logins: (await main.cipherService.getAllDecryptedForUrl(url, userId)).length,
+      };
+    }, page.url())
+    .then(
+      ({ waiting, logins }) =>
+        `Its login ${waiting ? "still waits to be saved" : "no longer waits to be saved"}. The extension has ${logins} login(s) for this site.`,
+    )
+    .catch((error: Error) => `The extension's background couldn't be asked: ${error.message}`);
+  return `${shows} ${background ?? "The extension's background isn't running."}`;
 }
 
 // Finds elements anywhere in a frame, including inside closed shadow roots,
