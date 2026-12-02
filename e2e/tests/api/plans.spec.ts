@@ -1884,6 +1884,8 @@ test.describe("where plans are enforced", () => {
       expectRefused(await files.declare(who, itemId, data.length), ORGANIZATION_ENDED);
       expectRefused(await files.attachInOne(who, itemId, data), ORGANIZATION_ENDED);
     }
+    // Its upload is refused, and its record goes with the refusal (DESIGN.md,
+    // "An item's files: never lost or left half made").
     expectRefused(await files.upload(editor, itemId, waiting.body.attachmentId, data), ORGANIZATION_ENDED);
     for (const who of cannot) {
       expectRefused(await files.declare(who, itemId, data.length), NOT_WRITABLE);
@@ -1896,7 +1898,7 @@ test.describe("where plans are enforced", () => {
     const exported = await api.call(owner, "GET", `/api/organizations/${orgId}/export`);
     expect(exported.status, JSON.stringify(exported.body)).toBe(200);
     const inExport = exported.body.ciphers.find((c: { id: string }) => c.id === itemId);
-    const everyFile = [...attached, ...large, waiting.body.attachmentId].sort();
+    const everyFile = [...attached, ...large].sort();
     expect(inExport.attachments.map((a: { id: string }) => a.id).sort()).toEqual(everyFile);
     expect((await files.remove(editor, itemId, attached[3])).status).toBe(200);
     for (const id of everyFile.filter((id) => id !== attached[3])) {

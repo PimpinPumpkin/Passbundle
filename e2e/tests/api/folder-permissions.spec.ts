@@ -152,6 +152,22 @@ async function asOwner(ctx: Context, id: string) {
   return (await ctx.api.call(ctx.owner, "GET", `/api/ciphers/${id}/admin`)).body;
 }
 
+/** A file's contents as an upload sends them, under an encrypted name. */
+function file(bytes: number) {
+  return { name: encString("file"), mimeType: "application/octet-stream", buffer: Buffer.alloc(bytes, 1) };
+}
+
+/** Whether the owner can download the item's file. */
+async function downloads(ctx: Context, id: string, fileId: string): Promise<boolean> {
+  const link = await ctx.api.call(ctx.owner, "GET", `/api/ciphers/${id}/attachment/${fileId}`);
+  if (link.status !== 200) {
+    return false;
+  }
+  const url = new URL(link.body.url);
+  const download = await ctx.api.call(ctx.owner, "GET", `${url.pathname}${url.search}`);
+  return download.status === 200;
+}
+
 async function orgItemCount(ctx: Context): Promise<number> {
   const path = `/api/ciphers/organization-details?organizationId=${ctx.orgId}`;
   return (await ctx.api.call(ctx.owner, "GET", path)).body.data.length;
@@ -278,6 +294,91 @@ const rows: Row[] = [
         data: { key: encString("attachment-key"), fileName: encString("file"), fileSize: 10 },
         check: async (allowed) =>
           expect(((await asOwner(ctx, id)).attachments ?? []).length).toBe(allowed ? 1 : 0),
+      };
+    },
+  },
+  {
+    // Whoever can edit asks for the file's record themselves; anyone else
+    // gets the owner's, which only the owner may upload to.
+    name: "upload the file whose record they asked for",
+    allowed: CAN.edit,
+    request: async (ctx, actor, account) => {
+      const id = await item(ctx);
+      const asker = account && (CAN.edit as readonly Actor[]).includes(actor) ? account : ctx.owner;
+      const record = await ctx.api.call(asker, "POST", `/api/ciphers/${id}/attachment/v2`, {
+        key: encString("attachment-key"),
+        fileName: encString("file"),
+        fileSize: 10,
+      });
+      expect(record.status, JSON.stringify(record.body)).toBe(200);
+      const fileId = record.body.attachmentId;
+      return {
+        method: "POST",
+        path: `/api/ciphers/${id}/attachment/${fileId}`,
+        multipart: { data: file(10) },
+        check: async (allowed) => expect(await downloads(ctx, id, fileId)).toBe(allowed),
+      };
+    },
+  },
+  {
+    name: "upload a file in one request",
+    allowed: CAN.edit,
+    request: async (ctx) => {
+      const id = await item(ctx);
+      return {
+        method: "POST",
+        path: `/api/ciphers/${id}/attachment`,
+        multipart: { key: encString("attachment-key"), data: file(10) },
+        check: async (allowed) =>
+          expect(((await asOwner(ctx, id)).attachments ?? []).length).toBe(allowed ? 1 : 0),
+      };
+    },
+  },
+  {
+    name: "send an item's file again in place of the old one (the old way to move it)",
+    allowed: CAN.edit,
+    request: async (ctx) => {
+      const id = await item(ctx);
+      const first = await ctx.api.upload(ctx.owner, `/api/ciphers/${id}/attachment`, {
+        key: encString("attachment-key"),
+        data: file(10),
+      });
+      expect(first.status, JSON.stringify(first.body)).toBe(200);
+      const fileId = first.body.attachments[0].id;
+      return {
+        method: "POST",
+        path: `/api/ciphers/${id}/attachment/${fileId}/share`,
+        multipart: { key: encString("attachment-key"), data: file(10) },
+        check: async (allowed) => {
+          const files = (await asOwner(ctx, id)).attachments ?? [];
+          expect(files.length).toBe(1);
+          expect(files[0].id !== fileId).toBe(allowed);
+        },
+      };
+    },
+  },
+  {
+    // The web vault deletes the record itself after a failed upload.
+    name: "delete the file of an upload that was refused",
+    allowed: CAN.edit,
+    request: async (ctx) => {
+      const id = await item(ctx);
+      const record = await ctx.api.call(ctx.owner, "POST", `/api/ciphers/${id}/attachment/v2`, {
+        key: encString("attachment-key"),
+        fileName: encString("file"),
+        fileSize: 10,
+      });
+      expect(record.status, JSON.stringify(record.body)).toBe(200);
+      const fileId = record.body.attachmentId;
+      // Far larger than its record said: refused, and its record goes.
+      const refused = await ctx.api.upload(ctx.owner, `/api/ciphers/${id}/attachment/${fileId}`, {
+        data: file(2 * 1024 * 1024),
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+      return {
+        method: "DELETE",
+        path: `/api/ciphers/${id}/attachment/${fileId}`,
+        check: async () => expect((await asOwner(ctx, id)).attachments ?? []).toEqual([]),
       };
     },
   },
