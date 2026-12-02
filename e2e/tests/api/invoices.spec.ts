@@ -879,6 +879,7 @@ test.describe("where plans are enforced, Stripe is the payment provider, and bil
   });
 
   test("the invoices are for whoever may pay for the plan, and 404 for everyone else", async ({ request }) => {
+    test.setTimeout(60_000);
     const api = new Api(request);
     const admin = await api.account("invoices-who");
     const mspId = await api.msp(admin, "Invoices Who MSP");

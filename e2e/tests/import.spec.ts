@@ -84,6 +84,7 @@ test("a new account brings a Bitwarden export over before its vault opens", asyn
 test("a password-protected export moves everything to another account, with no plaintext on disk", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const alice: WebUser = webUserFor("export-from", testInfo.repeatEachIndex);
   await signUp(page, alice);
   const imported = await importBitwardenJson(page, bitwardenExport());

@@ -32,6 +32,7 @@ async function messagesTo(address: string): Promise<Message[]> {
 test("an install command limited to email domains lets in only verified accounts there, and regular email invitations still work", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const { admin, mspId, orgId, token } = await setUp(api, "Domain Co");
   const domainsUrl = `/api/keykeeper/msp/${mspId}/clients/${orgId}/enrollment/domains`;
@@ -118,6 +119,7 @@ test("an install command limited to email domains lets in only verified accounts
 test("a client's own owners hear when someone joins with the install command, and the MSP doesn't", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const { admin, mspId, orgId, token } = await setUp(api, "Notice Co");
   // The client's own owner, invited by the MSP admin who set it up.

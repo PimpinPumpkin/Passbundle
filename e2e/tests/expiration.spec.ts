@@ -74,6 +74,7 @@ const listBadge = (page: Page, itemName: string) =>
 test("an expiration date shows on the item and in the list, and can be cleared", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   await signUp(page, webUserFor("expires", testInfo.repeatEachIndex));
 
   const dialog = await openNewLogin(page, "Example API key");

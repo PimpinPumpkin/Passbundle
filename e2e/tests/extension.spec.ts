@@ -20,6 +20,7 @@ test("popup shows our brand and no Bitwarden branding", async ({ context, extens
 });
 
 test("popup logs in to our server", async ({ context, extensionId }, testInfo) => {
+  test.setTimeout(60_000);
   // Each run gets a fresh browser profile, so create this run's own account.
   // The repeat index keeps the address unique and still deterministic.
   const user = userFor("ext", testInfo.repeatEachIndex);

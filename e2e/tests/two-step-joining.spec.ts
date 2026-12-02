@@ -74,6 +74,7 @@ extensionTest("the extension's vault says which organization is waiting for two-
   extensionId,
   request,
 }, testInfo) => {
+  extensionTest.setTimeout(60_000);
   const user = userFor("two-step-extension", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   await web.close();

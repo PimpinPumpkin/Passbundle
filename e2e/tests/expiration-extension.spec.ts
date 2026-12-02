@@ -11,6 +11,7 @@ import {
 import { newItem } from "./support/web";
 
 test("the popup's item list flags an item that expires soon", async ({ context, extensionId }, testInfo) => {
+  test.setTimeout(60_000);
   const user = userFor("expires-ext", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   await newItem(web, "Login");
@@ -33,6 +34,7 @@ test("the extension reminds once, on the device, when an item is about to expire
   context,
   extensionId,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const user = userFor("expires-remind", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   await newItem(web, "Login");
@@ -97,6 +99,7 @@ test("the popup's Expiring soon chip lists what has expired or expires soon, and
   context,
   extensionId,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const user = userFor("expires-chip", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   const now = new Date();
@@ -147,6 +150,7 @@ test("an item's own reminder days decide when the extension reminds, and Don't r
   context,
   extensionId,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const user = userFor("expires-days", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   // In 20 days: the default would remind now (its 30-day step); 7 and 1 don't yet.

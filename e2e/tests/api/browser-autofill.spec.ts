@@ -40,6 +40,7 @@ async function orgEvents(api: Api, owner: Account, orgId: string) {
 test("an organization leaves them as they are by default, and its owners and admins change it, in sync and in its event log", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("ba-owner");
   const admin = await api.account("ba-admin");

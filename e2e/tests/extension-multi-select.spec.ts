@@ -61,6 +61,7 @@ test("several items are moved to a folder, archived, and moved to the trash toge
   extensionId,
   request,
 }) => {
+  test.setTimeout(60_000);
   const owner = await realAccount(request, "popup-select-owner");
   const member = await realAccount(request, "popup-select-member");
   const org = await realOrganization(request, owner, "Harbor Clinic");

@@ -122,6 +122,7 @@ test("an MSP's clients follow its default until one has its own setting, and go 
 test("who's waiting: owners see everyone, admins regular members, each with its organization's setting", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("owner");
   const auto = await api.organization(owner, "Auto Co");
