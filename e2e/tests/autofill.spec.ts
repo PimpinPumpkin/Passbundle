@@ -22,6 +22,7 @@ import {
   hasNotificationBar,
   chooseFirstInlineMenuItem,
   offeredPassword,
+  savePromptReport,
   waitForExtensionScan,
 } from "./support/autofill";
 
@@ -96,7 +97,13 @@ test("a login saved from the save prompt, with the vault open in a tab, is in th
   await bar.getByRole("button", { name: "Save", exact: true }).click();
   // Word for word: the prompt itself reads "Save login" beside this site's
   // name, saved.example.test, which a looser match takes for "Login saved".
-  await expect(bar.getByText("Login saved", { exact: true })).toBeVisible();
+  // If it never does, the failure says what the prompt shows instead and
+  // whether the save got to the background.
+  await expect(bar.getByText("Login saved", { exact: true }))
+    .toBeVisible()
+    .catch(async (error: Error) => {
+      throw new Error(`${error.message}\n${await savePromptReport(context, page, bar)}`);
+    });
 
   // At once: the sign-in page again, and the login in its menu.
   const again = await context.newPage();
