@@ -632,6 +632,16 @@ On the Mac (Apple silicon, or an Intel Mac with a T2 chip), Windows, and the Pix
 - [ ] **A copy of the file:** with a PIN set, copy the account's `pin.json` (in `accounts/<id>/` in PassBundle's folder: `~/Library/Application Support/PassBundle` on the Mac, `%LOCALAPPDATA%\PassBundle` on Windows) to the same account's folder on another computer, or (Windows) another Windows user's: the PIN doesn't work there ("Unlocking with a PIN is off on this device. Use your master password."), and the file is gone. Open the copy in a text editor: no PIN, and nothing readable but the count.
 - What a copy of the disk gives, per platform (DESIGN.md has the table): on the Mac, Android, and the iPhone, nothing to guess against, since the seal's key never leaves the device. On Windows with BitLocker or device encryption on, nothing; without it, the copy also holds Windows' DPAPI keys, protected by the person's Windows password, so someone who knows or guesses that password offline can then try PINs at Argon2id's cost (about a tenth of a second each). No TPM stands in the way there, unlike Windows Hello's key.
 
+**Universal Clipboard (the Mac and an iPhone or iPad)**
+
+The Mac and an iPhone or iPad signed in to the same Apple Account, with Handoff on for both (on the Mac, System Settings, General, AirDrop & Handoff; on the iPhone, Settings, General, AirPlay & Continuity), Bluetooth and Wi-Fi on, and near each other. The core keeps a copied secret on the Mac, but nothing on the Mac can read that back, so this is the only check that it works.
+- [ ] First, copy a word in Notes on the Mac and paste it on the iPhone: it arrives. If it doesn't, Universal Clipboard isn't working, and the rest shows nothing.
+- [ ] As Alex Morgan in the Mac app, copy a login's username and paste it on the iPhone: it arrives (a username isn't a secret). Then copy that login's password and paste on the iPhone: the username comes, never the password. Paste on the Mac: the password. Wait 30 seconds and paste on the Mac again: it's gone.
+- [ ] The same with a one-time code, a card's number, a hidden field, the generator's Copy, and a Send's link (the link opens the Send): none reaches the iPhone.
+- [ ] Copy or Cut in a field you're editing (a login's password, shown, with Command-C) goes through Flutter's own clipboard, which isn't kept on the Mac or cleared yet. Note whether it reaches the iPhone; it's expected to.
+- [ ] The extension in Chrome on the Mac: copy a password and note whether it reaches the iPhone. A browser's clipboard has no way to ask macOS to keep it on the Mac.
+- [ ] Once a build can go to an iPhone: copy a password in the iPhone app and paste on the Mac: it doesn't arrive (the iPhone copies with `localOnly`).
+
 **Autofill on real sites (the part people judge us on)**
 
 On a real computer and the Pixel, with logins saved for each:
