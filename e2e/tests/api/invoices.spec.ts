@@ -10,6 +10,9 @@
 // - The month's figures are the seat report's own, for the same readings.
 // - One invoice for each plan and month, ever: the job runs every second
 //   here, and a crash before or after Stripe is asked makes nothing twice.
+// - An MSP's own company's free seats are a second line at zero, made once
+//   too (DESIGN.md, "An MSP's own company"; who may mark one is in
+//   msp-own-company.spec.ts).
 // - A failed payment puts the pool in grace from that invoice's first failed
 //   attempt, and paying ends it.
 // - With PLANS_ENFORCED off, or no provider, nothing here exists or runs.
@@ -347,16 +350,26 @@ async function database(server: InvoicesServer) {
     },
     /** A client's seats on each day of `month`, as the seats job records them, `seats(d)` for day d. */
     clientSeats(mspId: string, orgId: string, name: string, month: string, seats: (d: number) => number | null) {
+      this.poolSeats(mspId, month, [{ orgId, name, seats }]);
+    },
+    /** The same for several clients, one of them marked as the MSP's own company on every reading if it says so. */
+    poolSeats(
+      mspId: string,
+      month: string,
+      clients: { orgId: string; name: string; seats: (d: number) => number | null; own?: boolean }[],
+    ) {
       const db = open(false);
       try {
         const insert = db.prepare(
-          "INSERT OR REPLACE INTO msp_client_seats (msp_uuid, org_uuid, day, seats, org_name) VALUES (?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO msp_client_seats (msp_uuid, org_uuid, day, seats, org_name, own_company) VALUES (?, ?, ?, ?, ?, ?)",
         );
         // All at once, so the invoices job never reads half a month.
         db.exec("BEGIN IMMEDIATE");
-        for (let d = 1; d <= daysIn(month); d++) {
-          const n = seats(d);
-          if (n !== null) insert.run(mspId, orgId, day(month, d), n, name);
+        for (const { orgId, name, seats, own } of clients) {
+          for (let d = 1; d <= daysIn(month); d++) {
+            const n = seats(d);
+            if (n !== null) insert.run(mspId, orgId, day(month, d), n, name, own ? 1 : 0);
+          }
         }
         db.exec("COMMIT");
       } finally {
@@ -754,6 +767,74 @@ test.describe("where plans are enforced, Stripe is the payment provider, and bil
     expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/invoiceitems").length).toBe(1);
     expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/invoices").length).toBe(1);
     expect(calls.filter((c) => c.method === "GET" && c.path === "/v1/invoiceitems").length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("an MSP's own company's free seats are a second line at zero, at the whole pool's price, each line made once whatever Stripe's answers", async ({
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const api = new Api(request);
+    const { admin, mspId, clientId, customer } = await pool(api, "invoices-own-company");
+    const ownId = await api.client(admin, mspId, "Invoices Own Company");
+    const month = lastMonth();
+    const days = daysIn(month);
+    // Each item is made and its answer lost, and Stripe's keys are forgotten:
+    // the second is made only once the first is found, and neither twice.
+    await stripe.fail("POST", "/v1/invoiceitems", "after", 2, true);
+    const db = await database(server!);
+    // 450 seats, and 60 of its own, marked all month: 510 pick the $1.25 tier,
+    // and only the 450 are billed at it. Alone they'd be at $1.50.
+    db.poolSeats(mspId, month, [
+      { orgId: clientId, name: "Invoices Own Client", seats: () => 450 },
+      { orgId: ownId, name: "Invoices Own Company", seats: () => 60, own: true },
+    ]);
+    await expect.poll(async () => (await invoicesOf(api, admin, `?msp=${mspId}`))[0]?.state, { timeout: 30_000 }).toBe("invoiced");
+    expect(await invoicesOf(api, admin, `?msp=${mspId}`)).toEqual([
+      expect.objectContaining({
+        month,
+        seatDays: 450 * days,
+        prorated: 450,
+        priceCents: 125,
+        amountCents: 56_250,
+        ownFreeSeatDays: 60 * days,
+        ownFreeSeats: 60,
+      }),
+    ]);
+
+    const key = `passbundle-invoice-msp-${mspId}-${month}`;
+    const items = (await stripe.callsFor(customer)).filter((c) => c.method === "POST" && c.path === "/v1/invoiceitems");
+    const both = { customer, currency: "usd", "period[start]": String(period(month).start), "period[end]": String(period(month).end), "metadata[invoice]": key, "metadata[month]": month };
+    const lines = [
+      {
+        amount: "56250",
+        description: `MSP seat pool, ${inWords(month)}: ${450 * days} seat-days over the month's ${days} days, 450.00 seats at $1.25 a seat, the price for 510.00 seats with your own company's free ones`,
+      },
+      {
+        amount: "0",
+        description: `Your own company, ${inWords(month)}: ${60 * days} seat-days over the month's ${days} days, 60.00 seats at $0.00 a seat`,
+        "metadata[line]": "2",
+      },
+    ];
+    expect(items.map((c) => c.form)).toEqual(lines.map((line) => ({ ...both, ...line })));
+    expect(items.map((c) => c.idempotencyKey)).toEqual([`${key}-item`, `${key}-item-2`]);
+    const [invoice, ...more] = await stripe.invoicesOf(customer);
+    expect(more).toEqual([]);
+    expect(invoice).toMatchObject({ total: 56_250, metadata: { invoice: key, month } });
+    expect(invoice.lines.data.map((line) => [line.amount, line.description])).toEqual(
+      lines.map((line) => [Number(line.amount), line.description]),
+    );
+
+    // Marking another client, and different readings, change nothing about it.
+    const marked = await api.call(admin, "PUT", `/api/keykeeper/msp/${mspId}/own-company`, { organizationId: clientId });
+    expect(marked.status, JSON.stringify(marked.body)).toBe(200);
+    db.poolSeats(mspId, month, [{ orgId: ownId, name: "Invoices Own Company", seats: () => 5 }]);
+    await new Promise((resolve) => setTimeout(resolve, 3 * SECOND));
+    expect((await stripe.itemsOf(customer)).length).toBe(2);
+    expect((await stripe.invoicesOf(customer)).length).toBe(1);
+    expect((await invoicesOf(api, admin, `?msp=${mspId}`))[0]).toMatchObject({ amountCents: 56_250, ownFreeSeatDays: 60 * days });
+    // The seat report says what the invoice did, too.
+    const report = await api.call(admin, "GET", `/api/keykeeper/msp/${mspId}/seats?month=${month}`);
+    expect(report.body.ownCompany).toMatchObject({ freeSeats: 60 });
   });
 
   test("a Business organization with no MSP is billed the same way: a card from its Plan page, its own readings each day, and the month after its free days", async ({

@@ -81,6 +81,7 @@ jobs:
         run: |
           cargo audit --json --file server/Cargo.lock > server-audit.json || true
           cargo audit --json --file apps/agent/Cargo.lock > agent-audit.json || true
+          cargo audit --json --file apps/core/Cargo.lock > core-audit.json || true
           (cd clients && npm audit --omit=dev --package-lock-only --json > ../npm-audit.json) || true
       - name: Report
         id: report
@@ -90,9 +91,10 @@ jobs:
           CLIENTS_REF: ${{ steps.refs.outputs.clients }}
         run: |
           node tools/upstream-watch/watch.mjs \
-            --cargo-server=server-audit.json --cargo-agent=agent-audit.json --npm-clients=npm-audit.json \
+            --cargo-server=server-audit.json --cargo-agent=agent-audit.json \
+            --cargo-core=core-audit.json --npm-clients=npm-audit.json \
             --server-ref="$SERVER_REF" --clients-ref="$CLIENTS_REF" --out=report.md
-          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < report.md
       - name: Keep the issue current
         if: github.event_name != 'pull_request'
         env:

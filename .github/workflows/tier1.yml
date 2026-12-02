@@ -467,6 +467,27 @@ jobs:
           node meta/docs/vectors/make-vault-export-v1.mjs | cmp - meta/docs/vectors/vault-export-v1.json
           node meta/docs/vectors/check-vault-export-vectors.mjs meta/docs/vectors/vault-export-v1.json .
           cmp meta/docs/vectors/vault-export-v1.json passbundle-apps/core/tests/vectors/vault-export-v1.json
+      # A vault with no account and no server (DESIGN.md, "On this device
+      # only"): the vectors as their generator makes them, read back by a
+      # reader of their own and by upstream's crypto, and the apps' copy,
+      # which the core's own tests read and make.
+      # A meta branch from before them has nothing to check, and an apps
+      # branch from before its copy has nothing to compare.
+      - name: The local vault test vectors, as their generator makes them and as upstream's crypto opens them, and the apps' copy
+        run: |
+          vectors=meta/docs/vectors/local-vault-v1.json
+          copy=passbundle-apps/core/tests/vectors/local-vault-v1.json
+          if [ ! -e "$vectors" ]; then
+            echo "No local vault vectors on this meta branch yet."
+            exit 0
+          fi
+          node meta/docs/vectors/make-local-vault-v1.mjs | cmp - "$vectors"
+          node meta/docs/vectors/check-local-vault-vectors.mjs "$vectors" .
+          if [ ! -e "$copy" ]; then
+            echo "No copy of them on this apps branch yet."
+            exit 0
+          fi
+          cmp "$vectors" "$copy"
       # Approving a sign-in from another device: the vectors as their
       # generator makes them (with the apps' copy of EFF's word list), checked
       # with upstream's own crypto; the clients' unit test (run below) checks

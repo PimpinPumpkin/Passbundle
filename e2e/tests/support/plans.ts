@@ -87,18 +87,21 @@ export class Operator {
 
 export type PlansServer = {
   url: string;
+  /** Where its data is, such as its SQLite database. */
+  dataDir: string;
   operator: Operator;
   stop(): Promise<void>;
 };
 
 /**
  * Starts a server on a port of its own, with plans enforced or not, and signs
- * the operator in to its admin page.
+ * the operator in to its admin page. `env` is more for server.mjs to read.
  */
 export async function startPlansServer(
   playwright: { request: { newContext(options: object): Promise<APIRequestContext> } },
   port: string,
   enforced: boolean,
+  env: Record<string, string> = {},
 ): Promise<PlansServer> {
   const adminToken = randomBytes(32).toString("base64url");
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "keykeeper-e2e-plans-ui-"));
@@ -110,6 +113,7 @@ export async function startPlansServer(
       KK_DATA_DIR: dataDir,
       KK_ADMIN_TOKEN: adminToken,
       ...(enforced ? { KK_PLANS_ENFORCED: "1" } : {}),
+      ...env,
     },
     stdio: "ignore",
   });
@@ -123,6 +127,7 @@ export async function startPlansServer(
   const operator = new Operator(http);
   return {
     url,
+    dataDir,
     operator,
     async stop() {
       await operator.dispose();
