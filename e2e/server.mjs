@@ -342,6 +342,14 @@ const child = spawn(paths.serverBin, [], {
     // (tests/api/plans.spec.ts makes up the token for the run). Every other
     // server keeps the defaults: plans not enforced, and no admin page.
     ...(keptData && process.env.KK_PLANS_ENFORCED === "1" ? { PLANS_ENFORCED: "true" } : {}),
+    // KK_MSP_OWN_COMPANY_SEATS: the other clients' seats it takes for an MSP's
+    // own company's to be free (DESIGN.md, "An MSP's own company"), for a side
+    // server a test starts itself (tests/api/msp-own-company.spec.ts sets 0,
+    // which turns it off). Every other server keeps the default, which does
+    // nothing unless plans are enforced.
+    ...(keptData && process.env.KK_MSP_OWN_COMPANY_SEATS
+      ? { MSP_OWN_COMPANY_SEATS: process.env.KK_MSP_OWN_COMPANY_SEATS }
+      : {}),
     // KK_PLAN_REMINDERS_SCHEDULE: when the plans' clock runs (trials for
     // whatever has no plan, sync notices, and the reminder emails), for a side
     // server whose test needs it to run now and again (tests/mail/plans.spec.ts),

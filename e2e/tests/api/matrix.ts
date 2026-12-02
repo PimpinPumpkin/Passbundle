@@ -47,6 +47,8 @@ export function permissionMatrix<A extends string, C extends { api: Api }>(
   actors: readonly A[],
   setup: (api: Api) => Promise<{ ctx: C; callers: Record<A, Account | null> }>,
   rows: MatrixRow<A, C>[],
+  /** The server to ask, when it isn't the main one. */
+  serverPort: string = port,
 ) {
   let request: APIRequestContext;
   let ctx: C;
@@ -55,7 +57,7 @@ export function permissionMatrix<A extends string, C extends { api: Api }>(
   test.beforeAll(async ({ playwright }) => {
     test.setTimeout(180_000);
     request = await playwright.request.newContext({
-      baseURL: `https://127.0.0.1:${port}`,
+      baseURL: `https://127.0.0.1:${serverPort}`,
       ignoreHTTPSErrors: true,
     });
     ({ ctx, callers } = await setup(new Api(request)));
