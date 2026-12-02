@@ -422,6 +422,77 @@ test.describe("changing the key of a member of an organization that removes the 
     expect(reloaded.key).toBe(key);
     expect(await opens(who, next)).toEqual(all("old"));
   });
+
+  // A save that reads her account, or something under its key, before the
+  // change and writes after it puts nothing back, and nothing is saved under
+  // the old key (DESIGN.md, "Saves from an old copy", "Writes from a session
+  // that has ended"). From outside, a request can't be timed between its
+  // sign-in check and its write, so the server's unit tests do that, on SQLite
+  // and PostgreSQL. Here: her session from before the change, whose app still
+  // has the old key, saves nothing, and the ordinary saves of every other
+  // session, hers, the owner's, and the contact's, keep the new keys.
+  test("a session from before a key change saves nothing, and every other session's saves keep the new keys", async () => {
+    test.setTimeout(120_000);
+    const who = await memberWithEverything("stale");
+    const next = randomBytes(64);
+    const old = who.member.userKey;
+    const { body: vault } = await api.call(who.member, "GET", "/api/sync?excludeDomains=true");
+    const [folderId, sendId] = [vault.folders[0].id, vault.sends[0].id];
+    const changed = await changeKey(who, await keyChange(who, next));
+    expect([changed.status, changed.body?.message]).toEqual([200, undefined]);
+
+    const fresh = { token: await api.logIn(who.member.email, who.member.passwordHash) };
+    const before = await everything(api, fresh);
+    const underTheOldKey = {
+      type: 2,
+      organizationId: null,
+      encryptedFor: who.member.userId,
+      name: encrypt(old, "Stale"),
+      secureNote: { type: 0 },
+    };
+    const writes: [string, "POST" | "PUT", string, unknown][] = [
+      ["a new item", "POST", "/api/ciphers", underTheOldKey],
+      ["an import", "POST", "/api/ciphers/import", { ciphers: [underTheOldKey], folders: [], folderRelationships: [] }],
+      ["a new folder", "POST", "/api/folders", { name: encrypt(old, "Stale") }],
+      ["a folder's new name", "PUT", `/api/folders/${folderId}`, { name: encrypt(old, "Stale") }],
+      [
+        "a new Send",
+        "POST",
+        "/api/sends",
+        {
+          type: 0,
+          key: encrypt(old, randomBytes(16)),
+          name: encString("stale"),
+          notes: null,
+          text: { text: encString("stale"), hidden: false },
+          deletionDate: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+          disabled: false,
+          hideEmail: false,
+        },
+      ],
+      ["synced settings", "PUT", "/api/keykeeper/settings", { data: encrypt(old, "{}") }],
+      ["a new name", "PUT", "/api/accounts/profile", { name: "Stale" }],
+    ];
+    for (const [what, method, path, body] of writes) {
+      expect((await api.call(who.member, method, path, body)).status, what).toBe(401);
+    }
+    expect(await everything(api, fresh)).toEqual(before);
+
+    // Her other session's ordinary saves, and the owner's: a new name, a
+    // Send's password removed, a folder's name under the new key, and her
+    // role changed, revoked, and restored. The contact asks for access in
+    // `opens`.
+    await ok(api.call(fresh, "PUT", "/api/accounts/profile", { name: "Mia" }));
+    await ok(api.call(fresh, "PUT", `/api/sends/${sendId}/remove-password`));
+    await ok(api.call(fresh, "PUT", `/api/folders/${folderId}`, { name: encrypt(next, "Bills") }));
+    const membership = `/api/organizations/${who.org.id}/users/${who.membershipId}`;
+    await ok(
+      api.call(who.owner, "PUT", membership, { type: 1, collections: [], groups: [], accessAll: false, permissions: {} }),
+    );
+    await ok(api.call(who.owner, "PUT", `${membership}/revoke`));
+    await ok(api.call(who.owner, "PUT", `${membership}/restore`));
+    expect(await opens(who, next)).toEqual(all("new"));
+  });
 });
 
 /**
