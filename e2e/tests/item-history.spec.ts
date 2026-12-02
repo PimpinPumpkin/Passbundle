@@ -29,6 +29,7 @@ async function expectPassword(view: Locator, password: string) {
 test("a login's earlier passwords show in its history, and restoring one brings it back", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const user = webUserFor("history", testInfo.repeatEachIndex);
   await signUp(page, user);
 

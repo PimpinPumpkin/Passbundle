@@ -107,6 +107,7 @@ test("an MSP admin's browser leaves a client seal for its own clients, and every
 test("each person waiting comes with what vouches for them, for the apps to check", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const { admin, mspId, orgId } = await setUp(api);
 

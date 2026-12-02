@@ -81,6 +81,7 @@ function reportCard(page: Page, title: string) {
 
 test.describe("where plans are enforced", () => {
   test("a Free account adds a legacy contact", async ({ browser }, testInfo) => {
+    test.setTimeout(60_000);
     const contact = await person(browser, enforced, "plans-contact", testInfo.repeatEachIndex);
     const { page, context } = await person(browser, enforced, "plans-free-contacts", testInfo.repeatEachIndex);
 

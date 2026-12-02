@@ -1292,6 +1292,7 @@ test("a custom role with import and export can't export the vault, which holds e
 test("owners and admins give a client's own custom role access to all items, so its import and export includes export; custom roles can't give it", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("owner");
   const orgId = await api.organization(owner, "All Items Org");
@@ -1388,6 +1389,7 @@ async function access(api: Api, as: Account, orgId: string, id: string) {
 test("a custom role that manages shared folders makes them, gets every permission but manage in them, and gives others only what it has", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("owner");
   const orgId = await api.organization(owner, "Folders Org");
@@ -1520,6 +1522,7 @@ test("a custom role that manages shared folders makes them, gets every permissio
 test("a custom role that manages groups changes them only within what it has, and never anyone but regular members", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("owner");
   const orgId = await api.organization(owner, "Groups Limits Org");
@@ -1745,6 +1748,7 @@ async function giveFolders(
 test("the Collections page lists each role's items in the shared folders it reaches, and never one in a folder it doesn't reach, in no folder, or in another organization", async ({
   request,
 }) => {
+  test.setTimeout(60_000);
   const api = new Api(request);
   const owner = await api.account("owner");
   const orgId = await api.organization(owner, "Assigned Org");

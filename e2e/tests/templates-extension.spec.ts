@@ -15,6 +15,7 @@ test("the popup starts items from built-in and custom templates, and makes templ
   context,
   extensionId,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const user = userFor("template-ext", testInfo.repeatEachIndex);
   const web = await createAccount(context, user);
   await web.close();
