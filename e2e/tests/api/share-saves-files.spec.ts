@@ -91,8 +91,8 @@ async function loginWithFile(api: Api, request: APIRequestContext, who: Owner, n
 
 /**
  * What the web vault sends to move one of them into the organization: the
- * item, its file's name and key, all under the organization's key. `item`
- * gives it a key of its own too, as newer apps do.
+ * item, and its file's name and key, all under the organization's key. `big`
+ * makes it too large, which is checked after its file.
  */
 function moving(who: Owner, login: { id: string; fileId: string; fileKey: Buffer }, name: string, big = false) {
   const key = who.org.key;
