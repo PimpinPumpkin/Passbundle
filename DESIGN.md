@@ -2334,7 +2334,7 @@ A PIN the person chooses, to unlock our apps on one device in place of typing th
 
 A vault that never needs an account or a server. Someone installs the app, chooses to use it without an account, makes a master password, and has a working password manager that contacts nobody. Later, if they want, they move what's in it into a PassBundle account. The owner asked for it on December 1, 2026 ("a fully offline mode ... kinda like keypass and optionally import later").
 
-**Status (December 1, 2026): piece 2 (reading and writing the file) is built in the core, and there's nothing a person can use yet.** It's key handling, so this note and the vectors, `docs/vectors/local-vault-v1.json`, came before any code. Piece 2 is passbundle-apps' `core/src/local` (docs/core.md, "The local vault's file"). Nothing keeps a vault, shows one, or calls it from the bridge yet. What it says about today's apps is from passbundle-apps at 24c3ff9. "Choices" has what the owner picks between. Building follows the picks there until then. An outside review of "The keys" and "The file" comes before the first release.
+**Status (December 1, 2026): pieces 2 and 3 (reading and writing the file, and keeping it on the disk) are built in the core, and there's nothing a person can use yet.** It's key handling, so this note and the vectors, `docs/vectors/local-vault-v1.json`, came before any code. Pieces 2 and 3 are passbundle-apps' `core/src/local` (docs/core.md, "The local vault's file" and "Keeping a local vault on the disk"). Nothing shows a vault or calls one from the bridge yet. What it says about today's apps is from passbundle-apps at 24c3ff9. "Choices" has what the owner picks between. Building follows the picks there until then. An outside review of "The keys" and "The file" comes before the first release.
 
 **Words:** the design and the code say "local vault". The apps call it by the name the person gives it, "On this device" until they do, with "On this device only" where an account has its email.
 
@@ -2381,6 +2381,109 @@ Today's `Store::write` writes a new file and renames it over the old one, but do
 - **A crash at any point** leaves the old file or the new one, whole. A leftover partial file is deleted at the next save, never opened.
 - **Damage** that isn't a crash (a failing disk) is found before the password is asked for ("Opening one, in order"). The app offers the newest previous copy that's whole, by its date, and never opens an older one without asking: an old copy put back on purpose looks the same.
 - **The three previous copies are for recovery, not history.** An item deleted for good is in them until three more saves, which its confirmation says. After a new master password they're deleted, since they open with the old one, but only once the new file passes step 4.
+
+#### The order of the calls, on each system (piece 3)
+
+What piece 3 builds (passbundle-apps' `core/src/local`, docs/core.md, "Keeping a local vault on the disk"): each file operation, in order, what's on the disk after it, what each flush really does, and what a stop, a power cut, or a failure leaves. "Apple" is macOS and iOS; "Linux" includes Android, unless it says otherwise. The calls were read in Rust 1.99.0's own source (the core's pinned toolchain, `library/std/src/sys/fs`), not taken from its documentation.
+
+**The names.** As well as what "Where it lives" lists, a vault's folder can have `vault.partial` (a save being written), `previous.partial` (the old file on its way to being `previous-1`), and `damaged-1`, `damaged-2`, and so on (a damaged `vault`, kept when a previous copy is chosen). In `local/`, a vault being made is `<id>.new` until its first save is whole. These are the core's own names: nothing else in a vault's folder is ever renamed or deleted by a save, and nothing a file says becomes part of a path.
+
+**Never through a link.** On Apple systems and Linux, `local/` and then the vault's folder are opened as folders that mustn't be links (`O_DIRECTORY | O_NOFOLLOW`), and every call after that names a file in the open folder (`openat`, `renameat`, `linkat`, `unlinkat`, and `fstatat` with `AT_SYMLINK_NOFOLLOW`), so a folder swapped for a link partway through changes nothing outside the real one. A file is opened with `O_NOFOLLOW`, and `O_NONBLOCK` for reading so a pipe left at a name can't make it wait, and must be a plain file. Windows has no calls relative to an open folder: each name is looked at just before it's used, where any reparse point counts as a link (`FILE_ATTRIBUTE_REPARSE_POINT`: symbolic links, junctions, and the rest), opened with `FILE_FLAG_OPEN_REPARSE_POINT`, and checked again on the open handle. A link, a junction, a folder, or anything else where one of the names above should be a plain file stops what was being done before anything changes. It's never followed, renamed over, or deleted.
+
+**Who can read it.** `local/` and each vault's folder must be the person's own, and are made 0700 (one of theirs that's wider is closed to 0700, as the app's folder is); files are made 0600, from the moment they exist. On Windows, as for accounts today, nothing sets an access list: what's made inherits the app's folder's, from `%LOCALAPPDATA%`, which gives the person, SYSTEM, and the Administrators group full control.
+
+**A save:**
+
+| # | Step | Apple and Linux | Windows | On the disk after it |
+|---|---|---|---|---|
+| 1 | Open the folders | `open("local")`, then `openat("<id>")`, each as a folder that isn't a link, and the person's own | each name looked at | as it was |
+| 2 | Take the lock | `openat("lock", O_RDWR \| O_CREAT \| O_NOFOLLOW \| O_NONBLOCK, 0600)`, then `flock(LOCK_EX \| LOCK_NB)` (Rust's `File::try_lock`), tried every 25 ms for up to 10 seconds | `LockFileEx` with `LOCKFILE_EXCLUSIVE_LOCK \| LOCKFILE_FAIL_IMMEDIATELY` over the whole file (`File::try_lock`), the same way | `lock`, if it wasn't there |
+| 3 | Look at each name | `fstatat`: `vault` is a plain file; `previous-1` to `previous-3` and both partial files are plain files or aren't there | each name looked at | as it was |
+| 4 | Compare (below) | `openat("vault", O_RDONLY \| O_NOFOLLOW \| O_NONBLOCK)`, then `Checked::read` | the same, with `FILE_FLAG_OPEN_REPARSE_POINT` | as it was |
+| 5 | Make the new file | `Unlocked::save`, in memory: a vault saved as many times as it can be, or too large, is refused here | the same | as it was |
+| 6 | Delete what a stopped save left | `unlinkat("vault.partial")` and `unlinkat("previous.partial")`, each only if it's a plain file | `DeleteFileW` | no partial files |
+| 7 | Write it | `openat("vault.partial", O_WRONLY \| O_CREAT \| O_EXCL \| O_NOFOLLOW, 0600)`, every byte, then `sync_all`: `fcntl(F_FULLFSYNC)` on Apple systems, `fsync` on Linux | `CreateFileW` with `CREATE_NEW` (never through a reparse point), then `FlushFileBuffers` | `vault.partial`, whole and flushed |
+| 8 | Read it back | a new handle (on Linux, after `posix_fadvise(POSIX_FADV_DONTNEED)` has dropped the file from memory, so it comes from the disk); every byte compared with what was meant; then `Checked::read`, opened with the keys in memory, and the body's text compared | a new handle, the same way | the same |
+| 9 | Keep the old file | `linkat("vault", "previous.partial")`; where that's refused (Android doesn't allow apps hard links), a copy: `openat(O_EXCL)`, every byte of `vault`, then `sync_all` | `CreateHardLinkW`, or the same copy (FAT32 and exFAT have no hard links) | `previous.partial` is the old file too |
+| 10 | Move the copies along | `renameat("previous-2", "previous-3")`, `renameat("previous-1", "previous-2")`, `renameat("previous.partial", "previous-1")`, each only if the first is there | Rust's `rename` (below), each tried again on a sharing violation for up to 2 seconds | `previous-1` is the old file; `previous-2` and `previous-3` the two before it |
+| 11 | Flush the folder | `sync_all` on the folder: `fcntl(F_FULLFSYNC)` on Apple systems, `fsync` on Linux | `FlushFileBuffers` on `previous-1` (below) | the same, past a power cut |
+| 12 | Put it in place | `renameat("vault.partial", "vault")` | as in step 10 | `vault` is the new file |
+| 13 | Flush the folder | as in step 11 | `FlushFileBuffers` on `vault` | the same, past a power cut |
+| 14 | Let go of the lock | closing `lock`'s handle | the same | |
+
+The save is reported as done once step 13 finishes, and from then on the new file's MAC is the one the next save compares with.
+
+**Step 4, comparing.** The file on the disk has to be whole as far as `Checked::read` can tell, its body's hash included; otherwise nothing changes, and the save says what's wrong with it (opening then offers a previous copy, below). If its MAC is the one this process last opened or saved, the save goes on. If not:
+- **It opens with the keys in memory and was saved more times:** something else saved it. The save returns it, opened, and saves nothing. Making this change on it (step 2 above) is piece 4's.
+- **Its `key` isn't the one in memory:** a new master password was saved since. The save says so and saves nothing. Locking and asking for it is piece 4's.
+- **It opens and was saved as many times or fewer:** an older copy put back, or a save that went another way. Refused, with nothing changed.
+- **Its `key` is the one in memory but its MAC isn't right, or it's another vault's:** something other than PassBundle changed it. Refused, with nothing changed.
+
+**If it stops** between any two calls (the app ends or crashes after a call finished, or in the middle of one): `vault` is the old file until step 12 and the new one from then on, whole either way, and a rename replaces it in one step, so it's never missing. A stop in step 7 or 9 leaves part of a partial file, and a stop anywhere before 12 leaves `vault.partial`. The next save deletes both (step 6), and nothing ever opens one as a vault. During step 10, each copy is under its old name or its new one: after the first rename `previous-2` isn't there (it's `previous-3`), and after the second `previous-1` isn't (it's `previous-2`, while the old file is still `vault` and `previous.partial`). After step 10 and before 12, `previous-1` is the same save as `vault`, and the next save makes it `previous-2` as well: the same save kept twice, never one lost.
+
+**If the power goes,** what wasn't flushed may also be undone. Before step 11, any of steps 6 to 10 may be undone, all of them, some, or in another order, and a partial file may be missing, cut short, or zeros. `vault` isn't touched before step 12, so it's the old file, whole. Between 11 and 13, step 12 may be undone, so `vault` is the old file or the new one, and the new one's bytes were all flushed in step 7. Step 11 is there so `previous-1` is kept before `vault` changes: without it, a power cut could keep the rename and undo the copies' moves, losing the file that was `vault`.
+
+**If a call fails** (a full disk, a read-only disk, permission refused, a failed flush, a held lock):
+- **Steps 1 to 6:** nothing is saved, and nothing has changed but a leftover partial file deleted.
+- **Steps 7 to 11:** the save fails, `vault.partial` and `previous.partial` are deleted (each only if it's still a plain file), and `vault` is the old file. If step 10 stopped partway, each copy is under the name it reached, and the next save moves them along again. A flush that fails fails the save: nothing weaker is tried in its place.
+- **Step 12:** `vault` is read again. If it's the new file after all, it's as for step 13. Otherwise the save failed and `vault` is the old file.
+- **Step 13:** `vault` is the new file, but the disk hasn't said it's kept, so a power cut could bring back the old one. The save says it wasn't saved, and the vault in memory moves on to the new file anyway: the next save compares with the new file's MAC (and still accepts the old one's) and counts on from it. So it never takes the new file for someone else's, and never gives two saves the same count.
+- **Otherwise** the vault in memory is as it was, so trying again is the same save.
+
+**What each flush does.** None of these falls back to a weaker call. If one fails, the save fails.
+- **Apple:** `sync_all` is `fcntl(F_FULLFSYNC)`, tried again only if a signal interrupts it. It writes the file and asks the drive to move what it has cached to permanent storage, which `fsync` alone doesn't on Apple systems. A file system without it (some network and FAT drives) makes every save fail there. The folder's flush is the same call on the folder: on this Mac (APFS, December 2026) it works, in 5 to 7 ms.
+- **Linux:** `sync_all` is `fsync`: the file's data and its size and times, with the drive's cache flushed where the file system asks for it (ext4's and F2FS's default). It doesn't cover the file's name in its folder; `fsync` on the folder does, which is steps 11 and 13.
+- **Windows:** `sync_all` is `FlushFileBuffers`: the file's data and its own metadata, and the drive's cache. Windows has no way to flush a folder short of the whole volume, which needs an administrator. NTFS records a rename in its log, which is written in order, and flushing a file writes that log at least as far as the file's own last change, which for a renamed file is the rename. So steps 11 and 13 flush the file that was just renamed. Microsoft documents neither, so on Windows, a save that outlasts a power cut rests on how NTFS works rather than on a promise. FAT32 and exFAT have no log, but the app's folder is on Windows' own drive, which is NTFS.
+- **Not even these** can tell when a drive says it has flushed and hasn't (some USB enclosures, and drives without power-loss protection). Nothing an app can do does.
+
+**The rename on Windows** is Rust's `std::fs::rename`: `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`, and if that's refused as access denied (a read-only file, or one open elsewhere that allows deleting), `SetFileInformationByHandle` with `FileRenameInfoEx` and `FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS`, which can replace a file others have open. On NTFS either replaces the name in one step, so `vault` is the old file or the new one, never neither, as on the other systems. It doesn't mean the change is on the disk when it returns (`MOVEFILE_WRITE_THROUGH` is documented only for a move to another drive), which is what steps 11 and 13 are for. `ReplaceFileW` isn't used: it can fail with the old file renamed and the new one not in its place (`ERROR_UNABLE_TO_MOVE_REPLACEMENT_2`). A sharing violation, something holding a file open without sharing it as antivirus and backup programs do, is tried again every 50 ms for up to 2 seconds, then the save fails; any other error fails it at once. Deleting a partial file is tried again the same way.
+
+**The lock** is Rust's `File::try_lock`: `flock` with `LOCK_EX | LOCK_NB` on Apple systems and Linux, and `LockFileEx` over the whole file on Windows. Each belongs to one open handle, so two handles in one process keep each other out just as two processes do, and the tests check both on each system. The OS lets go when the handle is closed, which a process that ends does too, so a crash never leaves the vault locked. A wait is at most 10 seconds (the largest vault saves in about a second here), then the save says another PassBundle is saving this vault, and saves nothing. **The iPhone's background task** (step 1 above) is piece 15's: the call that takes the lock is where it starts, and a save that can't start one won't start. Until then the iPhone saves only from the app, never from the AutoFill extension.
+
+**Making a vault,** its first save, puts the whole vault in place before its folder has a vault's name, so what a stop leaves never looks like one:
+
+1. `local/` is made (0700) if it isn't there, and the app's folder is flushed.
+2. `mkdirat("<id>.new", 0700)`, with `<id>` 32 hex digits from this device's random source, never from a file.
+3. `<id>.new/vault` is made new, written, and flushed, as in step 7.
+4. It's read back, as in step 8.
+5. `<id>.new` is flushed.
+6. `<id>` is checked not to be there (a rename can replace an empty folder), then `renameat("<id>.new", "<id>")`.
+7. `local/` is flushed. The vault is made.
+
+Before step 6, or after a power cut that undoes it, there's only `<id>.new`, which listing names as a vault that was being made and never saved, and opening never treats as one. **Canceling "Make a vault"** deletes `<id>.new` and what's in it, `vault` whole or in part, only if that's a plain file, and nothing else: anything else there stops it, with nothing deleted. Once step 7 has finished it's a vault, and only "Delete this vault" removes it.
+
+**A new master password** is saved by the same steps, with the new keys (step 8 opens what's read back with the new user key), and then, before the lock is let go:
+
+15. `unlinkat("previous-1")`, `"previous-2"`, and `"previous-3"`, each only if it's a plain file.
+16. The folder is flushed.
+
+The new password is saved once step 13 has finished, whatever 15 and 16 do. A copy that couldn't be deleted, or all three if step 16 failed, is given back as one that may still open with the old password, for the app to say (piece 4). A stop between 13 and 15 leaves the old copies in place until three saves move them out: piece 4 can find them (a previous copy whose `key` isn't the vault's) and finish deleting them. `damaged-<n>` files stay: they're there so nothing of a damaged vault is lost, and the app never opens one.
+
+**Opening** reads `vault` (`openat` and `Checked::read`, without the lock: a save never changes a file in place, so an open handle keeps reading the file it opened). If it's whole, it's opened as before. If it's missing or isn't whole, the newest previous copy that's whole is found: each of `previous-1` to `previous-3` that's a plain file is read the same way, and the one saved the most times, by its header, is given back with its file's date as a choice. It's never opened in `vault`'s place.
+
+**Choosing a previous copy** has a function of its own, under the lock:
+
+1. Steps 1 to 3 of a save, and the chosen copy is read again and must be whole.
+2. The damaged `vault`, if there is one, is kept: `linkat("vault", "damaged-<n>")` for the first `n` that's free, or a copy made new (`O_EXCL`) and flushed. A name that's taken is never written over. If it can be neither linked nor read to copy, nothing changes and it says so.
+3. The folder is flushed.
+4. `linkat("previous-<n>", "vault.partial")`, or a copy made new and flushed; it's read back and compared with the chosen copy.
+5. `renameat("vault.partial", "vault")`, and the folder is flushed.
+
+A stop before step 5 leaves the damaged `vault` as it was, with `damaged-<n>` beside it (part of a copy, where links aren't allowed). After it, `vault` is the chosen copy.
+
+**Deleting a vault** is one function, the only one that deletes a vault's folder, and it deletes nothing outside that folder. Under the lock, every name in the folder (and in any folder in it) is looked at first, and a link or anything but a plain file or folder stops it with nothing deleted. Then every file but `vault` and `lock`, folders from the inside out, `vault`, and `lock` once its handle is closed; then the folder itself (`unlinkat` with `AT_REMOVEDIR`, which refuses a folder that still has anything in it), and `local/` is flushed. Its callers come in piece 4.
+
+**Listing** reads `local/` and changes nothing. Each `<id>` folder is a vault, and each `<id>.new` one that was being made; anything else (a link, a file, another name, one that can't be looked at) is named as something else and left alone. A `local/` that can't be read is an error, never an empty list. Only a `local/` that isn't there yet means no vaults.
+
+**Settled while building it.** The steps above follow "Saving without losing it" as written. These are what it didn't say, settled to keep what's on the disk, and none changes the file or the vectors:
+- **Step 2's merge is piece 4's.** Piece 3 returns what's on the disk, opened with the keys in memory, and saves nothing; it refuses a file on the disk that isn't whole, is an older save, or went another way, with nothing changed.
+- **Step 5's order:** the old file is kept as `previous.partial` before the others move, so a copy that fails (a full disk) fails before anything has moved, and the folder is flushed once before the rename as well as after it (step 11).
+- **Windows flushes the renamed file** where the others flush the folder ("What each flush does").
+- **Android makes a copy every save.** AOSP's SELinux policy gives apps no `link` permission on their own files, as far as its source says; this wasn't tried on a phone. Either way, a refused link falls back to the copy, which the tests take by making links fail. A copy writes and flushes the old file again, so a save on Android takes up to twice as long.
+- **The lock's limit** is 10 seconds, and a sharing violation's 2.
+- **The names** above: the partial files, `damaged-<n>`, and `<id>.new`.
+
+**Not covered:** a drive that says it flushed and didn't; damage to the file system itself; FAT32 and exFAT, which can leave a rename half done; a home folder on NFS, where Linux's `flock` is a lock per process and a folder's `fsync` may not reach the server; Windows' flush, which rests on NTFS ("What each flush does"); the read-back on Apple systems and Windows, which may come from memory instead of the disk; and an old copy put back ("What can't be told").
 
 ### The keys
 
@@ -2745,7 +2848,7 @@ Each piece is tested on its own, and piece 1 helps accounts as soon as it lands.
 |---|---|---|---|---|
 | 1 | One way out to the network | M | `net.rs`, with the three HTTP clients in the core moved to it, unchanged otherwise; CI's list of who may use the network; the recorder in test builds | Today's tests; the recorder refuses and writes down a lookup and a connection; an account's walk records requests; CI's check fails on a planted one |
 | 2 | The file (**built**) | M | Reading and writing it in the core, with every limit and number form; the master password in NFC, what can't be in one, and how it's counted (`icu_properties`); no screens or storage | The vectors, byte for byte; `NormalizationTest.txt` and a check that both crates have the same Unicode; only a normalized password can reach the KDF; each check taken out in turn; every byte changed and every length cut; fuzzing (so far, random edits from fixed seeds); a phone that can't find the memory; Argon2id timed on one phone, and choice 3 settled ("What opening takes") |
-| 3 | Saving | M | The steps in "Saving", the lock, previous copies, and finding a whole one | Stopped at every step (a crash, a full disk, a folder that can't be written, the read-back not matching): one whole file is always there; two processes saving different items, and the same one; a save refused at the largest `saved`, with the file as it was; a partial file and a link left behind; today's `Accounts::open` leaves `local/` alone |
+| 3 | Saving (**built**) | M | The steps in "Saving", the lock, previous copies, and finding a whole one | Stopped at every step (a crash, a full disk, a folder that can't be written, the read-back not matching): one whole file is always there; two processes saving different items, and the same one; a save refused at the largest `saved`, with the file as it was; a partial file and a link left behind; today's `Accounts::open` leaves `local/` alone |
 | 4 | A local vault in the core | L | An app with no server: making, opening, locking, deleting, and changing the password (every string encrypted again where it is); items, folders, the trash, Archive, bulk actions, codes, the generator, Health, reminders, and Export; no RSA key where there are no organizations | Each feature on a local vault; a new password, stopped at every step; unknown parts kept through each kind of edit; each thing that checks the master password takes it composed and decomposed; "sign out" isn't there to call; the network walk over every bridge function, with its check on an account |
 | 5 | Backups | S | Save and restore in the core | Back up, then restore, on an empty device and over a newer and an older vault; one cut off; one with a bad id; nothing outside its folder changed |
 | 6 | The managed setting | S | `LocalVaults` in the core and where each platform's administrator sets it; the install scripts (and their test scripts on disposable machines); the console's values | Allowed, off, and managed with nothing set, on each platform; not read where the person can write; a vault already there stays and is read-only |
