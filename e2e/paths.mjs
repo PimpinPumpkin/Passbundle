@@ -149,6 +149,13 @@ export const unifiedPushServerPort = process.env.KK_UNIFIED_PUSH_SERVER_PORT ?? 
 export const siteRulesFeedPort = process.env.KK_SITE_RULES_FEED_PORT ?? "8190";
 export const siteRulesServerPort = process.env.KK_SITE_RULES_SERVER_PORT ?? "8191";
 export const siteRulesChangedServerPort = process.env.KK_SITE_RULES_CHANGED_SERVER_PORT ?? "8192";
+// The tests of an MSP's own company (DESIGN.md, "An MSP's own company"): the
+// API tests' server that enforces plans and one that also has the number of
+// seats at 0 (tests/api/msp-own-company.spec.ts), and the web vault tests'
+// (tests/msp-own-company-console.spec.ts), which they start themselves.
+export const ownCompanyServerPort = process.env.KK_OWN_COMPANY_SERVER_PORT ?? "8200";
+export const ownCompanyOffServerPort = process.env.KK_OWN_COMPANY_OFF_SERVER_PORT ?? "8201";
+export const ownCompanyUiServerPort = process.env.KK_OWN_COMPANY_UI_SERVER_PORT ?? "8202";
 // Tier 2 in Google Chrome (chrome/, playwright.chrome.config.ts): the site
 // with passkeys whose checks we didn't write (chrome/relying-party.mjs),
 // which Chrome reaches as www.harbor-books.test over HTTPS.
