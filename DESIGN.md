@@ -2480,7 +2480,7 @@ A stop before step 5 leaves the damaged `vault` as it was, with `damaged-<n>` be
 - **The same MAC isn't taken on its word.** Step 4 checks it against the header around it, under the key in memory: a header changed around the same MAC, with its checksum put right, kept it, and a test found that a save went on over one.
 - **A vault's folder is made before its first save,** not renamed into place once it's whole, since Windows can't flush a folder's rename. A folder with no `vault` and no previous copy is one being made.
 - **Windows flushes the renamed file** where the others flush the folder ("What each flush does").
-- **Android makes a copy every save.** AOSP's SELinux policy is known not to give apps the `link` permission on their own files; that wasn't checked against the policy's source here, or tried on a phone. Either way, a refused link falls back to the copy, which the tests take by making links fail. A copy writes and flushes the old file again, so a save on Android takes up to twice as long.
+- **Android makes a copy every save.** Android refuses hard links with EACCES: the core's tests saw it as the shell user in `/data/local/tmp` on a Pixel 4a 5G with Android 14 and on CI's API 29 and 34 emulators (December 2026). Not yet tried for an app in its own folder, which AOSP's SELinux policy is also known not to allow. Either way, a refused link falls back to the copy, and on Android the tests check that each save really took the copy, as they check the link elsewhere; they also force links to fail everywhere. A copy writes and flushes the old file again, so a save on Android takes up to twice as long.
 - **The lock's limit** is 10 seconds, and a sharing violation's 2.
 - **The names** above: the partial files and `damaged-<n>`.
 
