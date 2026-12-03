@@ -166,7 +166,7 @@ Check "Malformed organization key fingerprints are refused" { $refusedOrgKey }
 
 # The script has no way to force-install anything but our IDs: its parameters
 # are exactly these, so a new one needs a review of this check.
-$allowed = "Browsers", "DisableCardAutofill", "DisableAddressAutofill", "KeepBrowserPasswordManager", "ServerUrl", "EnrollmentToken", "JoinSecret", "OrgKey", "DisableAgentUpdates", "Remove"
+$allowed = "Browsers", "DisableCardAutofill", "DisableAddressAutofill", "KeepBrowserPasswordManager", "ServerUrl", "EnrollmentToken", "JoinSecret", "OrgKey", "AllowLocalVaults", "DisableAgentUpdates", "Remove"
 $own = (Get-Command $script).Parameters.Keys | Where-Object { [System.Management.Automation.PSCmdlet]::CommonParameters -notcontains $_ -and [System.Management.Automation.PSCmdlet]::OptionalCommonParameters -notcontains $_ }
 Check "Parameters are exactly the reviewed set" { -not (Compare-Object @($own | Sort-Object) @($allowed | Sort-Object)) }
 
@@ -228,6 +228,24 @@ if ($haveAgent) {
   }
   Check "The agent gets the server address" { (Get-Item $agentPolicy).GetValue("ServerUrl") -eq $serverUrl }
   Check "The app gets the organization key fingerprint, next to the server" { (Get-Item $agentPolicy).GetValue("OrgKeyFingerprint") -eq $orgKey }
+
+  # Vaults that are only on this computer (DESIGN.md, "The managed setting
+  # (piece 6)"): nothing without -AllowLocalVaults; with it, LocalVaults
+  # "on", a string, next to the server; a run without it takes that away,
+  # and leaves a value someone else set.
+  Check "Without -AllowLocalVaults, nothing is written for local vaults" { $null -eq (RegValue $agentPolicy "LocalVaults") }
+  & $script -DisableCardAutofill -ServerUrl "$serverUrl/" -EnrollmentToken $token -JoinSecret $joinSecret -OrgKey $orgKey -AllowLocalVaults | Out-Null
+  Check "With -AllowLocalVaults, the app's policy key has LocalVaults on, as a string, next to the server" {
+    (RegValue $agentPolicy "LocalVaults") -ceq "on" -and
+    (Get-Item $agentPolicy).GetValueKind("LocalVaults") -eq [Microsoft.Win32.RegistryValueKind]::String -and
+    (RegValue $agentPolicy "ServerUrl") -eq $serverUrl
+  }
+  & $script -DisableCardAutofill -ServerUrl "$serverUrl/" -EnrollmentToken $token -JoinSecret $joinSecret -OrgKey $orgKey | Out-Null
+  Check "A run without -AllowLocalVaults takes the earlier on away" { $null -eq (RegValue $agentPolicy "LocalVaults") }
+  New-ItemProperty -Path $agentPolicy -Name "LocalVaults" -Value "off" -PropertyType String -Force | Out-Null
+  & $script -DisableCardAutofill -ServerUrl "$serverUrl/" -EnrollmentToken $token -JoinSecret $joinSecret -OrgKey $orgKey | Out-Null
+  Check "A LocalVaults someone else set stays theirs" { (RegValue $agentPolicy "LocalVaults") -ceq "off" }
+  Remove-ItemProperty -Path $agentPolicy -Name "LocalVaults"
   $task = Get-ScheduledTask -TaskName $updateTask -ErrorAction SilentlyContinue
   Check "A SYSTEM task installs the agent's signed updates" {
     $task -and $task.Principal.UserId -eq "SYSTEM" -and $task.Actions[0].Arguments -eq "--update"
@@ -383,8 +401,10 @@ if ($env:KK_SKIP_REMOVE -ne "1") {
     }
     Check "The app installed alone gets the server address" { (RegValue $agentPolicy "ServerUrl") -eq $serverUrl }
     Check "The app installed alone gets the organization key fingerprint, next to the server" { (RegValue $agentPolicy "OrgKeyFingerprint") -eq $orgKey }
+    & $appOnlyScript -ServerUrl "$serverUrl/" -EnrollmentToken $token -JoinSecret $joinSecret -OrgKey $orgKey -AllowLocalVaults | Out-Null
+    Check "The app installed alone gets LocalVaults on with -AllowLocalVaults" { (RegValue $agentPolicy "LocalVaults") -ceq "on" }
     & $appOnlyScript -Remove | Out-Null
-    Check "Remove takes the app's server and organization key fingerprint away" { -not (Test-Path $agentPolicy) }
+    Check "Remove takes the app's server, organization key fingerprint, and LocalVaults away" { -not (Test-Path $agentPolicy) }
     Check "Remove uninstalls the app installed alone" { -not (Test-Path $installDir) }
     Remove-Item -Path $appOnly -Recurse -Force -ErrorAction SilentlyContinue
   }

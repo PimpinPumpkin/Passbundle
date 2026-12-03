@@ -19,14 +19,21 @@
 # It also gives the desktop agent its server address, and the organization
 # key fingerprint, the one key the app enrolls people's account recovery to
 # at unlock (DESIGN.md, "Enrolling at unlock", "Our apps"); the app reads
-# both from the agent's managed preferences.
-# The same options make the same profile, so the MDM replaces it in place.
+# both from the agent's managed preferences. With either, the Mac is managed,
+# and the app doesn't allow vaults that are only on it unless
+# --allow-local-vaults puts LocalVaults "on" there too (DESIGN.md, "The
+# managed setting (piece 6)").
+# The same options make the same profile, so the MDM replaces it in place: a
+# profile made without --allow-local-vaults takes an earlier one's "on" away.
 #
 #   ./make-profile.sh --disable-card-autofill > PassBundle.mobileconfig
 #   ./make-profile.sh --browsers edge > PassBundle.mobileconfig
 #   ./make-profile.sh --server-url https://vault.example.com --enrollment-token <token> \
 #     --join-secret <secret> --org-key <fingerprint> > PassBundle.mobileconfig
 #   (the MSP console's install command has all three)
+#   ./make-profile.sh --server-url https://vault.example.com --enrollment-token <token> \
+#     --join-secret <secret> --org-key <fingerprint> --allow-local-vaults > PassBundle.mobileconfig
+#   (people may make vaults that are only on their Mac; the console adds it when asked)
 
 set -eu
 
@@ -67,6 +74,7 @@ server_url=""
 token=""
 join_secret=""
 org_key=""
+local_vaults=""
 
 # True when $1 has no newline, carriage return, or other control character.
 plain() {
@@ -103,6 +111,7 @@ while [ $# -gt 0 ]; do
     --disable-card-autofill) card=yes ;;
     --disable-address-autofill) address=yes ;;
     --keep-browser-password-manager) keep_password_manager=yes ;;
+    --allow-local-vaults) local_vaults=on ;;
     --server-url)
       [ $# -ge 2 ] || fail "--server-url needs the server's address."
       # HTTPS only, and nothing that could break out of the profile's XML.
@@ -254,10 +263,11 @@ if [ -z "$keep_password_manager" ] || [ -n "$card$address" ]; then
   [ -z "$address" ] || off AutofillAddressEnabled
   payload_end
 fi
-if [ -n "$server_url$org_key" ]; then
+if [ -n "$server_url$org_key$local_vaults" ]; then
   payload_start com.passbundle.agent agent "$AGENT_UUID" "PassBundle desktop agent"
   [ -z "$server_url" ] || text ServerUrl "$server_url"
   [ -z "$org_key" ] || text OrgKeyFingerprint "$org_key"
+  [ -z "$local_vaults" ] || text LocalVaults "$local_vaults"
   payload_end
 fi
 cat << EOF

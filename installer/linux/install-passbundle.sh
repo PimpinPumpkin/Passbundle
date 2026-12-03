@@ -30,6 +30,12 @@
 # nothing of theirs is changed. When there's none but a Firefox
 # installation has a policies file in its own folder, which ours would hide,
 # Firefox is left as it is, with a warning.
+# With a server address, a key fingerprint, or --allow-local-vaults, it also
+# writes the app's own policy (/etc/passbundle/policy.json) with each of
+# them, the last as LocalVaults "on". Where the server or the fingerprint is
+# set, the computer is managed, and the app doesn't allow vaults that are
+# only on it without that (DESIGN.md, "The managed setting (piece 6)"). A
+# run without the flag takes an earlier one's "on" away.
 # The desktop agent isn't installed: on Linux it has no tray and no biometric
 # unlock yet. Running it again changes nothing. --remove takes away what this
 # script put there, and leaves a package's app to its package manager.
@@ -38,6 +44,9 @@
 #   sudo ./install-passbundle.sh --server-url https://vault.example.com --enrollment-token <token> \
 #     --join-secret <secret> --org-key <fingerprint>
 #   (the MSP console's install command has all three)
+#   sudo ./install-passbundle.sh --server-url https://vault.example.com --enrollment-token <token> \
+#     --join-secret <secret> --org-key <fingerprint> --allow-local-vaults
+#   (people may make vaults that are only on their computer; the console adds it when asked)
 #   sudo ./install-passbundle.sh --remove
 
 set -eu
@@ -57,8 +66,11 @@ LINKS="x-scheme-handler/passbundle"
 ICON="/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
 POLICY_FILE="passbundle.json"
 # The app's own policy: the server it signs in to (docs/core.md, "Servers"),
-# and the organization key fingerprint, the one key it enrolls people's
-# account recovery to at unlock (DESIGN.md, "Enrolling at unlock", "Our apps").
+# the organization key fingerprint, the one key it enrolls people's account
+# recovery to at unlock (DESIGN.md, "Enrolling at unlock", "Our apps"), and
+# whether vaults that are only on this computer are allowed ("The managed
+# setting (piece 6)"). The app reads it only while root owns it and no one
+# else can write it.
 APP_POLICY="/etc/passbundle/policy.json"
 CHROME_POLICIES="/etc/opt/chrome/policies/managed"
 EDGE_POLICIES="/etc/opt/edge/policies/managed"
@@ -111,6 +123,7 @@ server_url=""
 token=""
 join_secret=""
 org_key=""
+local_vaults=""
 remove=""
 
 # True when $1 has no newline, carriage return, or other control character.
@@ -148,6 +161,7 @@ while [ $# -gt 0 ]; do
     --disable-card-autofill) card=yes ;;
     --disable-address-autofill) address=yes ;;
     --keep-browser-password-manager) keep_password_manager=yes ;;
+    --allow-local-vaults) local_vaults=on ;;
     --server-url)
       [ $# -ge 2 ] || fail "--server-url needs the server's address."
       # HTTPS only, and nothing that could break out of the policy's JSON.
@@ -576,6 +590,53 @@ warn_about_others() {
   done
 }
 
+# The app's own policy, whole: each value given, on a line of its own.
+app_policy() { # server-url org-key local-vaults
+  printf '{'
+  sep=""
+  for pair in "ServerUrl=$1" "OrgKeyFingerprint=$2" "LocalVaults=$3"; do
+    name=${pair%%=*}
+    value=${pair#*=}
+    [ -n "$value" ] || continue
+    one_line "$name" "$value"
+    printf '%s\n  "%s": "%s"' "$sep" "$name" "$value"
+    sep=","
+  done
+  printf '\n}\n'
+}
+
+# A value in the app's policy as app_policy wrote it, on its own line, with
+# only the characters the options' checks let through; nothing otherwise.
+app_policy_value() { # name
+  sed -n "s#^  \"$1\": \"\([A-Za-z0-9:/._~-]*\)\",\{0,1\}\$#\1#p" "$APP_POLICY" | head -n 1
+}
+
+# The app signs in to the organization's server without asking, enrolls
+# account recovery only to the organization key named here, and, where
+# either is set, allows vaults that are only on this computer only with
+# --allow-local-vaults. A run with none of the three leaves the file as it
+# is, but never an earlier run's "on": that's taken out, and the rest kept.
+# Only from a file exactly as this script writes it: one anyone changed is
+# theirs, and left alone.
+install_app_policy() { # written
+  if [ -n "$server_url$org_key$local_vaults" ]; then
+    app_policy "$server_url" "$org_key" "$local_vaults" > "$1"
+    put_file "$APP_POLICY" < "$1"
+  elif [ -f "$APP_POLICY" ] && grep -q '^  "LocalVaults": "on"$' "$APP_POLICY"; then
+    kept_server=$(app_policy_value ServerUrl)
+    kept_org_key=$(app_policy_value OrgKeyFingerprint)
+    app_policy "$kept_server" "$kept_org_key" on > "$1"
+    cmp -s "$1" "$APP_POLICY" || return 0
+    if [ -n "$kept_server$kept_org_key" ]; then
+      app_policy "$kept_server" "$kept_org_key" "" > "$1"
+      put_file "$APP_POLICY" < "$1"
+    else
+      rm -f "$APP_POLICY"
+      CHANGED=yes
+    fi
+  fi
+}
+
 install_policies() {
   # Not piped: put_file has to run in this shell to say it changed something.
   written=$(mktemp)
@@ -598,24 +659,7 @@ install_policies() {
   firefox_password=yes
   [ -z "$keep_password_manager" ] || firefox_password=""
   install_firefox_policy "$firefox_password" "$card" "$address"
-  # The app signs in to the organization's server without asking, and
-  # enrolls account recovery only to the organization key named here.
-  if [ -n "$server_url$org_key" ]; then
-    {
-      printf '{'
-      sep=""
-      for pair in "ServerUrl=$server_url" "OrgKeyFingerprint=$org_key"; do
-        name=${pair%%=*}
-        value=${pair#*=}
-        [ -n "$value" ] || continue
-        one_line "$name" "$value"
-        printf '%s\n  "%s": "%s"' "$sep" "$name" "$value"
-        sep=","
-      done
-      printf '\n}\n'
-    } > "$written"
-    put_file "$APP_POLICY" < "$written"
-  fi
+  install_app_policy "$written"
   rm -f "$written"
 }
 
