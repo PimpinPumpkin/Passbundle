@@ -30,12 +30,12 @@
 # nothing of theirs is changed. When there's none but a Firefox
 # installation has a policies file in its own folder, which ours would hide,
 # Firefox is left as it is, with a warning.
-# With a server address or a key fingerprint, it also writes the app's own
-# policy (/etc/passbundle/policy.json): the server, the fingerprint, and with
-# --allow-local-vaults LocalVaults "on". Where either is set, the computer is
-# managed, and the app doesn't allow vaults that are only on it without that
-# (DESIGN.md, "The managed setting (piece 6)"). A run without the flag takes
-# an earlier one's "on" away.
+# With a server address, a key fingerprint, or --allow-local-vaults, it also
+# writes the app's own policy (/etc/passbundle/policy.json) with each of
+# them, the last as LocalVaults "on". Where the server or the fingerprint is
+# set, the computer is managed, and the app doesn't allow vaults that are
+# only on it without that (DESIGN.md, "The managed setting (piece 6)"). A
+# run without the flag takes an earlier one's "on" away.
 # The desktop agent isn't installed: on Linux it has no tray and no biometric
 # unlock yet. Running it again changes nothing. --remove takes away what this
 # script put there, and leaves a package's app to its package manager.
