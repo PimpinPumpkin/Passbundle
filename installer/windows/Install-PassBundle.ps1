@@ -34,7 +34,11 @@
   Whenever it installs the agent or the app, or both, it gives them the
   server address and the organization key fingerprint, in the machine policy
   key both read: the app signs in to that server, and enrolls people's
-  account recovery only to that key.
+  account recovery only to that key. With either set, the computer is
+  managed, and the app doesn't allow vaults that are only on it unless
+  -AllowLocalVaults puts LocalVaults "on" in the same key (DESIGN.md, "The
+  managed setting (piece 6)"). A run without it takes an earlier run's "on"
+  away.
   Existing policies from other vendors are left alone. Running it again changes nothing.
 
 .EXAMPLE
@@ -42,6 +46,9 @@
 .EXAMPLE
   .\Install-PassBundle.ps1 -ServerUrl https://vault.example.com -EnrollmentToken <token> -JoinSecret <secret> -OrgKey <fingerprint>
   (the MSP console's install command has all three)
+.EXAMPLE
+  .\Install-PassBundle.ps1 -ServerUrl https://vault.example.com -EnrollmentToken <token> -JoinSecret <secret> -OrgKey <fingerprint> -AllowLocalVaults
+  (people may make vaults that are only on their computer; the console adds it when asked)
 .EXAMPLE
   .\Install-PassBundle.ps1 -DisableAgentUpdates   # the RMM updates PassBundle instead
 .EXAMPLE
@@ -68,6 +75,10 @@ param(
   # and the app check before they escrow anything for account recovery.
   [ValidatePattern('^[A-Za-z0-9_-]{43}$')]
   [string] $OrgKey,
+  # People may make vaults that are only on this computer, which the server
+  # never sees: without it, the app doesn't allow them wherever the server
+  # or the key fingerprint is set.
+  [switch] $AllowLocalVaults,
   # PassBundle (the agent, its browser helper, and the app) doesn't update
   # itself; the RMM pushes new versions instead.
   [switch] $DisableAgentUpdates,
@@ -411,6 +422,22 @@ function Set-ServerAndOrgKey {
   if ($OrgKey) {
     New-ItemProperty -Path $AgentPolicy -Name "OrgKeyFingerprint" -Value $OrgKey -PropertyType String -Force | Out-Null
   }
+  if ($AllowLocalVaults) {
+    New-ItemProperty -Path $AgentPolicy -Name "LocalVaults" -Value "on" -PropertyType String -Force | Out-Null
+  } else {
+    Remove-LocalVaultsOn
+  }
+}
+
+# Whether vaults that are only on this computer are allowed (DESIGN.md, "The
+# managed setting (piece 6)"): where ServerUrl or OrgKeyFingerprint is set,
+# the app allows them only with LocalVaults "on", which -AllowLocalVaults
+# writes next to them. Any run without it takes away the "on" an earlier run
+# wrote, whatever it installs; another value someone set there is theirs.
+function Remove-LocalVaultsOn {
+  if ((Test-Path $AgentPolicy) -and ((Get-Item $AgentPolicy).GetValue("LocalVaults") -ceq "on")) {
+    Remove-ItemProperty -Path $AgentPolicy -Name "LocalVaults"
+  }
 }
 
 function Test-AppSource {
@@ -529,7 +556,14 @@ if ($Remove) {
   # Before the app's files, where the agent's install wrote them before: when
   # the app's files can't go in yet (the script stops and says so), the agent
   # installed above still has its server.
-  if ($withAgent -or $withApp) { Set-ServerAndOrgKey }
+  if ($withAgent -or $withApp) {
+    Set-ServerAndOrgKey
+  } else {
+    Remove-LocalVaultsOn
+    if ($AllowLocalVaults) {
+      Write-Warning "-AllowLocalVaults is for the app, and this run installs neither the app nor the agent, so nothing was written for it."
+    }
+  }
   if ($withApp) { Install-App }
 }
 

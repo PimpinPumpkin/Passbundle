@@ -5,7 +5,9 @@ reads them instead. Also checks the Mac, Linux, and Windows scripts name the
 same extensions, and the same one of PassBundle's own as DESIGN.md, which is
 never force-installed, and that each script that turns off Chrome's password
 manager, card autofill, or address autofill turns off Firefox's too, with the
-same options. It installs nothing.
+same options. And LocalVaults "on" for the app with --allow-local-vaults
+(-AllowLocalVaults on Windows), and nothing for it without (DESIGN.md, "The
+managed setting (piece 6)"). It installs nothing.
 
     python3 installer/macos/tests/test_profile.py
 """
@@ -248,6 +250,71 @@ check(
     set(agent) - PAYLOAD_KEYS == {"OrgKeyFingerprint"} and agent["OrgKeyFingerprint"] == ORG_KEY,
 )
 
+check("nothing for local vaults without --allow-local-vaults", "LocalVaults" not in full_text)
+
+# Vaults that are only on the Mac: LocalVaults "on" in the agent's managed
+# preferences, next to the server and fingerprint, and nowhere else; the rest
+# of the profile as it is without the flag.
+allowed_text, p = profile(
+    "--disable-card-autofill",
+    "--disable-address-autofill",
+    "--server-url",
+    "https://vault.example.test/",
+    "--enrollment-token",
+    TOKEN,
+    "--join-secret",
+    JOIN,
+    "--org-key",
+    ORG_KEY,
+    "--allow-local-vaults",
+)
+allowed = payloads(p)
+_, without = profile(
+    "--disable-card-autofill",
+    "--disable-address-autofill",
+    "--server-url",
+    "https://vault.example.test/",
+    "--enrollment-token",
+    TOKEN,
+    "--join-secret",
+    JOIN,
+    "--org-key",
+    ORG_KEY,
+)
+without = payloads(without)
+check("with --allow-local-vaults, still a valid system profile", is_valid_profile(p))
+check(
+    "the agent's managed preferences get LocalVaults on, as a string, next to the server and fingerprint",
+    {key: value for key, value in allowed["com.passbundle.agent"].items() if key not in PAYLOAD_KEYS}
+    == {"ServerUrl": "https://vault.example.test", "OrgKeyFingerprint": ORG_KEY, "LocalVaults": "on"}
+    and "<key>LocalVaults</key>\n\t\t\t<string>on</string>" in allowed_text,
+)
+check("LocalVaults is in the profile once", allowed_text.count("LocalVaults") == 1)
+check(
+    "and nothing else in the profile changes",
+    set(allowed) == set(without)
+    and all(allowed[name] == without[name] for name in allowed if name != "com.passbundle.agent")
+    and {k: v for k, v in allowed["com.passbundle.agent"].items() if k != "LocalVaults"} == without["com.passbundle.agent"],
+)
+check("the same options make the same profile", make(*(
+    "--disable-card-autofill --disable-address-autofill --server-url https://vault.example.test/ "
+    f"--enrollment-token {TOKEN} --join-secret {JOIN} --org-key {ORG_KEY} --allow-local-vaults"
+).split()).stdout == allowed_text)
+_, p = profile("--allow-local-vaults")
+agent = payloads(p).get("com.passbundle.agent", {})
+check(
+    "with only the flag, the agent's preferences have LocalVaults on alone",
+    is_valid_profile(p) and set(agent) - PAYLOAD_KEYS == {"LocalVaults"} and agent["LocalVaults"] == "on",
+)
+_, p = profile("--org-key", ORG_KEY, "--allow-local-vaults")
+agent = payloads(p).get("com.passbundle.agent", {})
+check(
+    "with the fingerprint, the fingerprint and LocalVaults on",
+    set(agent) - PAYLOAD_KEYS == {"OrgKeyFingerprint", "LocalVaults"} and agent["LocalVaults"] == "on",
+)
+check("a plain profile has no agent payload, so nothing for local vaults", "com.passbundle.agent" not in payloads(profile()[1]))
+check("a misspelled flag is refused", make("--allow-local-vault").returncode != 0)
+
 _, p = profile("--keep-browser-password-manager", "--browsers", "edge")
 items = payloads(p)
 check("one browser only, and Firefox untouched with nothing to turn off there", set(items) == {"com.microsoft.Edge"})
@@ -457,6 +524,38 @@ check(
     'foreach ($name in $FirefoxPasswordPolicies + @("AutofillCreditCardEnabled", "AutofillAddressEnabled")) {\n'
     '    Remove-OwnAutofillPolicy "Firefox" $FirefoxRoot $name' in windows_firefox,
 )
+# Windows' LocalVaults: the switch, "on" as a string next to the server only
+# with it, and any run without it taking an earlier "on" away (exactly that:
+# another value someone set stays), installing the app or not. Windows can't
+# run here, so its lines are read; tests/Test-Install.ps1 runs it in tier 2.
+check(
+    "windows/Install-PassBundle.ps1 takes -AllowLocalVaults as a switch",
+    "[switch] $AllowLocalVaults," in windows,
+)
+check(
+    "windows/Install-PassBundle.ps1 writes LocalVaults on, as a string, in the agent's policy key, only with it",
+    bool(
+        re.search(
+            r'if \(\$AllowLocalVaults\) \{\s*New-ItemProperty -Path \$AgentPolicy -Name "LocalVaults" -Value "on" -PropertyType String -Force \| Out-Null\s*\} else \{\s*Remove-LocalVaultsOn\s*\}',
+            windows,
+        )
+    )
+    and windows.count('-Name "LocalVaults" -Value') == 1,
+)
+check(
+    "windows/Install-PassBundle.ps1 takes away only an on it wrote",
+    '(Get-Item $AgentPolicy).GetValue("LocalVaults") -ceq "on"' in windows,
+)
+check(
+    "windows/Install-PassBundle.ps1 takes it away on a run that installs neither the app nor the agent too",
+    bool(
+        re.search(
+            r'if \(\$withAgent -or \$withApp\) \{\s*Set-ServerAndOrgKey\s*\} else \{\s*Remove-LocalVaultsOn\s*',
+            windows,
+        )
+    ),
+)
+
 # Nothing installs an extension in Firefox: ours isn't signed by Mozilla yet.
 for script in (MAKE, LINUX, WINDOWS):
     check(

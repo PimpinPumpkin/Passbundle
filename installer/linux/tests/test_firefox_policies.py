@@ -1,7 +1,10 @@
 """Checks how install-passbundle.sh adds PassBundle's Firefox policies to
 another vendor's policies file, and takes them back, and that it never
 creates Firefox's system-wide policies file while a Firefox installation has
-a policies file of its own, which that file would hide. It installs nothing:
+a policies file of its own, which that file would hide. Also the app's own
+policy file, with and without --allow-local-vaults and on a rerun, and that
+the script takes that option (DESIGN.md, "The managed setting (piece 6)").
+It installs nothing:
 it takes the script's own merge program and Firefox functions and runs them
 on files in a temporary folder, so it's safe on any computer (tier 1 runs
 it). Tier 2 (tests/test-install.sh) runs the whole script as root.
@@ -10,6 +13,7 @@ it). Tier 2 (tests/test-install.sh) runs the whole script as root.
 """
 
 import json
+import os
 import re
 import stat
 import subprocess
@@ -330,6 +334,100 @@ link.parent.mkdir(parents=True)
 link.symlink_to(root / "nowhere.json")
 check("a link there counts, even a broken one", blocked(install("yes"), link))
 clean()
+
+print("The app's own policy")
+APP_FUNCTIONS = "\n".join(
+    shell_function(name) for name in ("plain", "one_line", "fail", "app_policy", "app_policy_value", "install_app_policy")
+)
+app_policy_file = folder / "app" / "passbundle" / "policy.json"
+SERVER = "https://vault.example.test"
+ORG_KEY = "gpfywOP9ms6QtlYF65DLr2GSIBBe-lYsna8wlVbDQYE"
+
+
+def app_policy(server="", org_key="", local_vaults=""):
+    """Runs the script's install_app_policy, as install_policies does, with
+    the options' values; says whether it changed something."""
+    written = folder / "written"
+    program = "\n".join(
+        [
+            "set -eu",
+            f'APP_POLICY="{app_policy_file}"',
+            'CHANGED=""',
+            'put_file() { mkdir -p "$(dirname "$1")"; cat > "$1"; CHANGED=yes; }',
+            APP_FUNCTIONS,
+            'server_url="$1" org_key="$2" local_vaults="$3"',
+            f'install_app_policy "{written}"',
+            'printf "%s" "$CHANGED"',
+        ]
+    )
+    return subprocess.run(["sh", "-c", program, "sh", server, org_key, local_vaults], capture_output=True, text=True)
+
+
+def app_read():
+    return json.loads(app_policy_file.read_text(encoding="utf-8"))
+
+
+run = app_policy(SERVER, ORG_KEY)
+check(
+    "without --allow-local-vaults, the server and fingerprint and nothing for local vaults",
+    run.returncode == 0 and app_read() == {"ServerUrl": SERVER, "OrgKeyFingerprint": ORG_KEY},
+)
+run = app_policy(SERVER, ORG_KEY, "on")
+check(
+    "with it, LocalVaults on, after them, on a line of its own",
+    run.returncode == 0
+    and run.stdout == "yes"
+    and app_read() == {"ServerUrl": SERVER, "OrgKeyFingerprint": ORG_KEY, "LocalVaults": "on"}
+    and app_policy_file.read_text(encoding="utf-8").endswith(',\n  "LocalVaults": "on"\n}\n'),
+)
+run = app_policy(SERVER, ORG_KEY)
+check("a rerun without it takes it away", app_read() == {"ServerUrl": SERVER, "OrgKeyFingerprint": ORG_KEY})
+app_policy(SERVER, ORG_KEY, "on")
+run = app_policy()
+check(
+    "a run with none of the three takes it away too, keeping the server and fingerprint",
+    run.returncode == 0 and run.stdout == "yes" and app_read() == {"ServerUrl": SERVER, "OrgKeyFingerprint": ORG_KEY},
+)
+before = app_policy_file.read_bytes()
+run = app_policy()
+check("then nothing changes", run.returncode == 0 and run.stdout == "" and app_policy_file.read_bytes() == before)
+app_policy(SERVER, "", "on")
+app_policy()
+check("with only the server, the server stays", app_read() == {"ServerUrl": SERVER})
+app_policy("", ORG_KEY, "on")
+app_policy()
+check("with only the fingerprint, the fingerprint stays", app_read() == {"OrgKeyFingerprint": ORG_KEY})
+run = app_policy("", "", "on")
+check("the flag alone writes LocalVaults on alone", app_read() == {"LocalVaults": "on"})
+run = app_policy()
+check("and a run with none of the three deletes that file", run.returncode == 0 and run.stdout == "yes" and not app_policy_file.exists())
+# A file someone else changed is theirs.
+for theirs in (
+    '{\n  "ServerUrl": "https://vault.example.test",\n  "Other": "x",\n  "LocalVaults": "on"\n}\n',
+    '{\n  "LocalVaults": "on",\n  "ServerUrl": "https://vault.example.test"\n}\n',
+    '{\n  "ServerUrl": "https://vault.example.test/\\"x",\n  "LocalVaults": "on"\n}\n',
+):
+    app_policy_file.write_text(theirs, encoding="utf-8")
+    run = app_policy()
+    check(
+        f"a file someone changed stays as it is: {theirs!r}",
+        run.returncode == 0 and run.stdout == "" and app_policy_file.read_text(encoding="utf-8") == theirs,
+    )
+app_policy_file.unlink()
+run = app_policy()
+check("no file, nothing given: still none", run.returncode == 0 and run.stdout == "" and not app_policy_file.exists())
+
+# The whole script takes the option, as it does every other: run as
+# someone other than root, it stops only at its root check.
+if os.geteuid() != 0:
+    for args in (["--allow-local-vaults"], ["--server-url", SERVER, "--org-key", ORG_KEY, "--allow-local-vaults"]):
+        whole = subprocess.run(["sh", str(SCRIPT), *args], capture_output=True, text=True)
+        check(
+            f"install-passbundle.sh {' '.join(args)}: taken, stopped only by the root check",
+            whole.returncode == 1 and whole.stderr.strip() == "Run this as root (sudo, or the RMM's script step).",
+        )
+    whole = subprocess.run(["sh", str(SCRIPT), "--allow-local-vault"], capture_output=True, text=True)
+    check("a misspelled one isn't", whole.returncode == 1 and "Unknown option: --allow-local-vault" in whole.stderr)
 
 if failures:
     print(f"{failures} failed")

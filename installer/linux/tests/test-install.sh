@@ -195,6 +195,29 @@ out=$(sh "$script" --disable-card-autofill --disable-address-autofill --server-u
   --enrollment-token "$token" --join-secret "$join_secret" --org-key "$org_key" 2>&1)
 echo "$out"
 check "nothing changed" sh -c "printf '%s' \"\$1\" | grep -q 'nothing changed'" _ "$out"
+check "nothing for local vaults without --allow-local-vaults" policy_is /etc/passbundle/policy.json '"LocalVaults" not in p'
+
+echo "Vaults on this computer only"
+# DESIGN.md, "The managed setting (piece 6)": with the flag, LocalVaults
+# "on" next to the server; a run without it takes that away, even one with
+# no server or fingerprint, which keeps the rest of the file.
+sh "$script" --disable-card-autofill --disable-address-autofill --server-url "$server_url/" \
+  --enrollment-token "$token" --join-secret "$join_secret" --org-key "$org_key" --allow-local-vaults > /dev/null || failures=$((failures + 1))
+check "--allow-local-vaults puts LocalVaults on next to the server and fingerprint" policy_is /etc/passbundle/policy.json \
+  "p == {\"ServerUrl\": \"$server_url\", \"OrgKeyFingerprint\": \"$org_key\", \"LocalVaults\": \"on\"}"
+check "the app's policy is still root's and read-only" sh -c "[ \"\$(stat -c '%U:%G %a' /etc/passbundle/policy.json)\" = 'root:root 644' ]"
+sh "$script" --disable-card-autofill --disable-address-autofill --server-url "$server_url/" \
+  --enrollment-token "$token" --join-secret "$join_secret" --org-key "$org_key" > /dev/null || failures=$((failures + 1))
+check "a run without it takes it away" policy_is /etc/passbundle/policy.json \
+  "p == {\"ServerUrl\": \"$server_url\", \"OrgKeyFingerprint\": \"$org_key\"}"
+sh "$script" --disable-card-autofill --disable-address-autofill --server-url "$server_url/" \
+  --enrollment-token "$token" --join-secret "$join_secret" --org-key "$org_key" --allow-local-vaults > /dev/null || failures=$((failures + 1))
+sh "$script" --disable-card-autofill --disable-address-autofill > /dev/null || failures=$((failures + 1))
+check "so does a run with no server or fingerprint, keeping them" policy_is /etc/passbundle/policy.json \
+  "p == {\"ServerUrl\": \"$server_url\", \"OrgKeyFingerprint\": \"$org_key\"}"
+check "and the file is still root's and read-only" sh -c "[ \"\$(stat -c '%U:%G %a' /etc/passbundle/policy.json)\" = 'root:root 644' ]"
+sh "$script" --disable-card-autofill --disable-address-autofill --server-url "$server_url/" \
+  --enrollment-token "$token" --join-secret "$join_secret" --org-key "$org_key" > /dev/null || failures=$((failures + 1))
 
 echo "Card and address autofill left as they are"
 sh "$script" --server-url "$server_url/" --enrollment-token "$token" --join-secret "$join_secret" \
