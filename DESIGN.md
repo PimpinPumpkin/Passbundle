@@ -3027,7 +3027,7 @@ How piece 7 is built in passbundle-apps' `app/lib` (mostly `local_vault.dart`), 
 
 | What could be sent before the choice | Until piece 7 | Now |
 |---|---|---|
-| The update check as the app starts (`checkForUpdatesOnStart`, GitHub) | at most once a day, at every start | Not at a first start. Picking "Sign in" or "Create account" runs it, as the app starts today. With a local vault, it waits for the question below. |
+| The update check as the app starts (`checkForUpdatesOnStart`, GitHub) | at most once a day, at every start | Not at a first start. Picking "Sign in" or "Create account" runs it, as the app starts today. With a local vault, it waits for the question below. (A build with test hooks still checks at once with `PB_UPDATE_NOW`, which `tools/desktop-update-test.sh` sets on its empty folder; releases don't read it.) |
 | Whether PassBundle's server takes new accounts (`GET /api/config`), which the sign-in screen asks as it opens | as the app opened | Only once the sign-in screen opens, after "Sign in" or "Create account" |
 | A server's address checked as someone leaves its field, the master password hint, single sign-on, signing in with a device | on the sign-in screen | Unchanged: only on the sign-in screen |
 | Websites' icons, sign-in requests, push, Android's asset links, account recovery | only with an account | Unchanged |
@@ -3103,7 +3103,7 @@ What stays: the items list, search, the editor, folders, favorites, Archive, the
 - **Linux under `strace`:** CI's App (linux) job runs the same integration test as a Linux app under `strace -f --seccomp-bpf -e trace=%network,%process`, and `tools/check-strace.py` fails on any `connect`, `sendto`, or `sendmsg` from the app's processes to an internet address, any lookup through the system's resolver (systemd-resolved's or avahi's socket), and any other `connect` not on its list, each with its reason: the X server, the D-Bus session and system buses, the accessibility bus, and nscd's socket (glibc asks it first for a user's name and home folder, and it isn't running on CI's machines).
 - **The sheet:** `tools/check-sheet.py` in CI.
 - **The core:** `local.json`'s names, colors, order, and `shown`, kept through every change and never written over when it can't be read; an unlisted folder shown; the sixth refused both ways; deleting without the password only with the name and the word; `pb_local_check_password` the same answers as making a vault; and the network walk (`core/tests/local_walk.rs`) with each new call.
-- **Everything before still passes,** and an account's screens are as they were: the app's tests open the sign-in screen as a device past its first start does, and the first screen's own tests open it as a first start.
+- **Everything before still passes,** and an account's screens are as they were: the app's tests open the sign-in screen as a device past its first start does, and the first screen's own tests open it as a first start. The phone tests that clear the app's folder first (`phone_test.dart`'s sign-in test and `autofill_setup_test.dart`) pick "Sign in" on the first screen on Android.
 - **Not caught here:** the Mac and Windows have no automatic check below the core (step 6 of "Nothing on the network"): by hand at each release.
 
 ### Build order
