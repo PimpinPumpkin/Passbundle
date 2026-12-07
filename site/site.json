@@ -23,8 +23,8 @@
     "firefox": "",
     "apps": "https://github.com/PimpinPumpkin/passbundle-apps/releases",
     "extension": "https://github.com/PimpinPumpkin/Passbundle/releases?q=extension-v&expanded=true",
-    "extensionZip": "",
-    "extensionFirefoxZip": "",
+    "extensionZip": "https://github.com/PimpinPumpkin/Passbundle/releases/latest/download/passbundle-extension-chromium.zip",
+    "extensionFirefoxZip": "https://github.com/PimpinPumpkin/Passbundle/releases/latest/download/passbundle-extension-firefox-unsigned.zip",
     "cli": "https://github.com/PimpinPumpkin/Passbundle/releases?q=cli-v&expanded=true",
     "cliGuide": "https://github.com/PimpinPumpkin/Passbundle/blob/main/docs/cli.md"
   }
